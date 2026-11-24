@@ -3,7 +3,7 @@ import { Character, PortraitStyle } from '../types';
 import { getCharacterArtworkUrl, getCharacterFallbackAvatar } from '../utils/avatar';
 import { fetchAndCacheArtwork, removeImageFromCache } from '../utils/imageCache';
 import { CARD_WIDTH, CARD_HEIGHT } from './ConnectionLines';
-import { Edit3, RefreshCw, UserCheck } from 'lucide-react';
+import { Edit3, RefreshCw, UserCheck, Shield } from 'lucide-react';
 
 interface CharacterCardProps {
   character: Character;
@@ -32,7 +32,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
 
   const fallbackUrl = getCharacterFallbackAvatar(character.name, portraitStyle, character.gender);
   const rawArtworkUrl = getCharacterArtworkUrl(character, portraitStyle);
-  const cacheKey = `char_art_${character.id}_${character.imageSeed || 0}`;
+  const cacheKey = `char_art_${character.id}_${portraitStyle}_${character.imageSeed || 'init'}_${character.artVersion || 0}`;
 
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
 
@@ -41,13 +41,13 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     let isMounted = true;
     setImageLoaded(false);
 
-    // 1. If character has a pre-rendered customAvatarUrl, load directly with 0 quota
-    if (character.customAvatarUrl && character.customAvatarUrl.trim().length > 0) {
+    // 1. If adventurer style and pre-rendered default customAvatarUrl is present and not rerolled
+    if (portraitStyle === 'adventurer' && character.customAvatarUrl && !character.imageSeed) {
       setDisplaySrc(character.customAvatarUrl);
       return;
     }
 
-    // 2. Otherwise load through IndexedDB permanent cache
+    // 2. Otherwise load styled artwork (Pixel Art or RPG Painting) through IndexedDB cache
     fetchAndCacheArtwork(cacheKey, rawArtworkUrl)
       .then((cachedUrl) => {
         if (isMounted) {
@@ -65,7 +65,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [cacheKey, character.customAvatarUrl, rawArtworkUrl, fallbackUrl]);
+  }, [cacheKey, character.customAvatarUrl, character.imageSeed, rawArtworkUrl, fallbackUrl, portraitStyle]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -86,7 +86,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     setIsRerolling(true);
     setImageLoaded(false);
 
-    // Clear existing cached image for this character
+    // Clear existing cached image for this specific character & style
     await removeImageFromCache(cacheKey);
 
     if (onRerollArtwork) {
@@ -125,6 +125,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       ? 'text-sky-400 border-sky-500/40 bg-sky-500/20'
       : 'text-purple-300 border-purple-500/40 bg-purple-500/20';
 
+  const guildName = character.guild || character.faction;
+
   return (
     <div
       style={{
@@ -158,7 +160,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent animate-pulse" />
                 <div className="w-8 h-8 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin mb-2" />
                 <span className="text-[10px] font-mono text-purple-300/80 tracking-wider">
-                  Carregando Arte...
+                  Carregando {portraitStyle === 'pixel-art' ? 'Pixel Art...' : 'Arte RPG...'}
                 </span>
               </div>
             )}
@@ -227,10 +229,10 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
                 <span>VOCÊ (PROTAGONISTA)</span>
               </div>
             ) : (
-              character.faction && (
+              guildName && (
                 <div className="absolute bottom-2 left-2 z-20 px-2 py-0.5 rounded-full bg-black/80 border border-purple-500/40 text-[9.5px] font-mono text-purple-300 backdrop-blur-md flex items-center gap-1 shadow-sm">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
-                  <span className="truncate max-w-[130px]">{character.faction}</span>
+                  <Shield className="w-2.5 h-2.5 text-purple-400" />
+                  <span className="truncate max-w-[130px]">{guildName}</span>
                 </div>
               )
             )}

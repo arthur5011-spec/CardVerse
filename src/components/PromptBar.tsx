@@ -11,9 +11,13 @@ import {
   ChevronDown,
   UserCheck,
   Sparkle,
+  BookOpen,
+  Gamepad2,
 } from 'lucide-react';
-import { Gender } from '../types';
+import { Character, Connection, Gender } from '../types';
 import { detectGenderFromText } from '../utils/nlpParser';
+import { TutorialDrawer } from './TutorialDrawer';
+import { RPGGamemasterDrawer } from './RPGGamemasterDrawer';
 
 interface PromptBarProps {
   onSubmit: (prompt: string, gender?: Gender) => Promise<void>;
@@ -21,11 +25,13 @@ interface PromptBarProps {
   isLoading: boolean;
   apiKey: string;
   onSaveApiKey: (key: string) => void;
+  characters: Character[];
+  connections: Connection[];
 }
 
 const SAMPLE_PROMPTS = [
-  'Vesper, alquimista cibernética, usa nano-poções e transmutação digital, e é aliada de Kaelen',
-  'Aeron, sentinela das estrelas, empunha lâmina de plasma, visão holográfica, rival de Nyx',
+  'Vesper, alquimista cibernética, usa nano-poções e transmutação digital, Guilda do Eclipse, aliada de Kaelen',
+  'Aeron, sentinela das estrelas, empunha lâmina de plasma, visão holográfica, Vanguardas Astrais, rival de Nyx',
   'Morgana, bruxa da tempestade, conjura raios negros e barreira cósmica, mentora de Lyra',
   'Draven, caçador cósmico, empunha canhão de plasma e invisibilidade, rival de Thorne',
   'Serafina, oráculo solar, magia de luz restauradora e clarividência, aliada de Lyra',
@@ -37,10 +43,14 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   isLoading,
   apiKey,
   onSaveApiKey,
+  characters,
+  connections,
 }) => {
   const [input, setInput] = useState('');
   const [selectedGenderMode, setSelectedGenderMode] = useState<'auto' | Gender>('auto');
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  // Active drawer: 'none' | 'suggestions' | 'tutorial' | 'play'
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'suggestions' | 'tutorial' | 'play'>('none');
 
   // Settings modal state
   const [showSettings, setShowSettings] = useState(false);
@@ -53,7 +63,6 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   const [protoRole, setProtoRole] = useState('Viajante do Vazio');
   const [protoCreated, setProtoCreated] = useState(false);
 
-  // Dynamic detected gender if in 'auto' mode
   const detectedGender: Gender =
     selectedGenderMode === 'auto' ? detectGenderFromText(input) : selectedGenderMode;
 
@@ -77,7 +86,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
     setProtoCreated(true);
     setTimeout(() => {
       setProtoCreated(false);
-      setIsDrawerOpen(false);
+      setActiveDrawer('none');
     }, 1500);
   };
 
@@ -90,28 +99,75 @@ export const PromptBar: React.FC<PromptBarProps> = ({
     }, 1200);
   };
 
+  const toggleDrawer = (drawer: 'suggestions' | 'tutorial' | 'play') => {
+    setActiveDrawer((prev) => (prev === drawer ? 'none' : drawer));
+  };
+
   return (
     <>
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-3xl flex flex-col items-center pointer-events-none">
-        {/* Aba / Botão Compacto "Sugestões ▲ / ▼" */}
-        <div className="pointer-events-auto self-center mb-[-1px] z-10">
+        {/* Abas Retráteis Compactas com Setas (▲ / ▼) */}
+        <div className="pointer-events-auto flex items-center gap-1 mb-[-1px] z-10 select-none">
+          {/* Aba Sugestões */}
           <button
             type="button"
-            onClick={() => setIsDrawerOpen(!isDrawerOpen)}
-            className="flex items-center gap-1.5 px-3.5 py-1 rounded-t-xl bg-[#121217]/95 hover:bg-purple-950/80 border-t border-x border-purple-500/40 text-xs font-semibold text-purple-300 hover:text-white backdrop-blur-md shadow-[0_-4px_16px_rgba(0,0,0,0.5)] transition-all duration-200"
+            onClick={() => toggleDrawer('suggestions')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-t-xl text-xs font-semibold backdrop-blur-md transition-all duration-200 border-t border-x ${
+              activeDrawer === 'suggestions'
+                ? 'bg-[#121217] text-purple-200 border-purple-500/50 shadow-[0_-4px_16px_rgba(168,85,247,0.3)]'
+                : 'bg-[#121217]/85 text-zinc-400 hover:text-white border-[#27272A]'
+            }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-purple-400" />
             <span>Sugestões</span>
-            {isDrawerOpen ? (
+            {activeDrawer === 'suggestions' ? (
               <ChevronDown className="w-3.5 h-3.5 text-purple-400" />
             ) : (
-              <ChevronUp className="w-3.5 h-3.5 text-purple-400" />
+              <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
+            )}
+          </button>
+
+          {/* Aba Tutorial RPG */}
+          <button
+            type="button"
+            onClick={() => toggleDrawer('tutorial')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-t-xl text-xs font-semibold backdrop-blur-md transition-all duration-200 border-t border-x ${
+              activeDrawer === 'tutorial'
+                ? 'bg-[#121217] text-purple-200 border-purple-500/50 shadow-[0_-4px_16px_rgba(168,85,247,0.3)]'
+                : 'bg-[#121217]/85 text-zinc-400 hover:text-white border-[#27272A]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+            <span>Tutorial RPG</span>
+            {activeDrawer === 'tutorial' ? (
+              <ChevronDown className="w-3.5 h-3.5 text-sky-400" />
+            ) : (
+              <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
+            )}
+          </button>
+
+          {/* Aba Jogar com IA */}
+          <button
+            type="button"
+            onClick={() => toggleDrawer('play')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-t-xl text-xs font-semibold backdrop-blur-md transition-all duration-200 border-t border-x ${
+              activeDrawer === 'play'
+                ? 'bg-[#121217] text-amber-200 border-amber-500/50 shadow-[0_-4px_16px_rgba(251,191,36,0.3)]'
+                : 'bg-[#121217]/85 text-amber-300 hover:text-white border-[#27272A]'
+            }`}
+          >
+            <Gamepad2 className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+            <span>Jogar com IA</span>
+            {activeDrawer === 'play' ? (
+              <ChevronDown className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <ChevronUp className="w-3.5 h-3.5 text-amber-400" />
             )}
           </button>
         </div>
 
-        {/* Gaveta Retrátil de Sugestões & Protagonista */}
-        {isDrawerOpen && (
+        {/* 1. Gaveta de Sugestões & Protagonista */}
+        {activeDrawer === 'suggestions' && (
           <div className="pointer-events-auto w-full mb-2 p-4 rounded-2xl bg-[#121217]/95 backdrop-blur-xl border border-purple-500/40 shadow-[0_-10px_35px_rgba(0,0,0,0.8)] animate-slide-up space-y-4">
             {/* Card Destaque: "Criar Meu Personagem (Você)" */}
             <div className="p-3.5 rounded-xl bg-gradient-to-r from-purple-950/40 via-[#181824] to-indigo-950/30 border border-purple-500/30 shadow-inner">
@@ -229,6 +285,21 @@ export const PromptBar: React.FC<PromptBarProps> = ({
           </div>
         )}
 
+        {/* 2. Gaveta de Tutorial RPG */}
+        <TutorialDrawer
+          isOpen={activeDrawer === 'tutorial'}
+          onToggle={() => setActiveDrawer('none')}
+        />
+
+        {/* 3. Gaveta de Jogar com IA */}
+        <RPGGamemasterDrawer
+          isOpen={activeDrawer === 'play'}
+          onToggle={() => setActiveDrawer('none')}
+          characters={characters}
+          connections={connections}
+          apiKey={apiKey}
+        />
+
         {/* Barra de Prompt Principal Flutuante */}
         <form
           onSubmit={handleSubmit}
@@ -317,7 +388,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Descreva o personagem (ex: Kael, mago sombrio, usa magia proibida, rival de Lyra)..."
+            placeholder="Descreva o personagem (ex: Kael, mago sombrio, usa magia proibida, Guilda do Eclipse, rival de Lyra)..."
             className="flex-1 bg-transparent border-none outline-none text-sm text-white placeholder-zinc-500 px-2 py-1.5 font-sans min-w-0"
             disabled={isLoading}
           />
@@ -382,8 +453,8 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                   <Sparkles className="w-3.5 h-3.5" />
                   Funciona 100% sem chave!
                 </p>
-                O app já possui um <strong>parser local inteligente em JavaScript</strong> capaz de extrair
-                automaticamente nomes, títulos, atributos, pistas de gênero e conexões sem nenhuma chave ou requisição externa.
+                O app já possui um <strong>parser local e mestre de RPG inteligente em JavaScript</strong> capaz de extrair
+                nomes, títulos, guildas, atributos, pistas de gênero e narrar aventuras sem nenhuma chave externa.
               </div>
 
               <div>

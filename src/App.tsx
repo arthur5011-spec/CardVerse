@@ -298,14 +298,27 @@ export const App: React.FC = () => {
     setSelectedCharId(protagonist.id);
   };
 
-  // Reroll AI artwork for a character
+  // Handle portrait style switch with immediate re-render and artVersion increment
+  const handlePortraitStyleChange = (newStyle: PortraitStyle) => {
+    setPortraitStyle(newStyle);
+    setCharacters((prev) =>
+      prev.map((c) => ({
+        ...c,
+        artVersion: (c.artVersion || 0) + 1,
+      }))
+    );
+  };
+
+  // Reroll AI artwork for a character - forces immediate new seed & artVersion increment
   const handleRerollArtwork = (id: string) => {
     setCharacters((prev) =>
       prev.map((c) => {
         if (c.id === id) {
           return {
             ...c,
-            imageSeed: Math.floor(Math.random() * 1000000),
+            customAvatarUrl: undefined,
+            imageSeed: `${c.id}-${Date.now()}`,
+            artVersion: (c.artVersion || 0) + 1,
           };
         }
         return c;
@@ -371,7 +384,7 @@ export const App: React.FC = () => {
         filter={filter}
         onFilterChange={setFilter}
         portraitStyle={portraitStyle}
-        onPortraitStyleChange={setPortraitStyle}
+        onPortraitStyleChange={handlePortraitStyleChange}
         onLoadSample={handleLoadSample}
         onClearMap={handleClearMap}
         totalCards={characters.length}
@@ -453,6 +466,8 @@ export const App: React.FC = () => {
         isLoading={isProcessing}
         apiKey={apiKey}
         onSaveApiKey={handleSaveApiKey}
+        characters={characters}
+        connections={connections}
       />
 
       {/* 6. Painel Lateral Deslizante (Ficha / Edição de Personagem) */}

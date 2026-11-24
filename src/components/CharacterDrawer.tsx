@@ -40,7 +40,7 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
   const [gender, setGender] = useState<Gender>(character.gender || 'other');
   const [summary, setSummary] = useState(character.summary);
   const [customAvatarUrl, setCustomAvatarUrl] = useState(character.customAvatarUrl || '');
-  const [faction, setFaction] = useState(character.faction || '');
+  const [guild, setGuild] = useState(character.guild || character.faction || '');
   const [traits, setTraits] = useState<Trait[]>(character.traits || []);
 
   // New trait input
@@ -62,7 +62,7 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
     setGender(character.gender || 'other');
     setSummary(character.summary);
     setCustomAvatarUrl(character.customAvatarUrl || '');
-    setFaction(character.faction || '');
+    setGuild(character.guild || character.faction || '');
     setTraits(character.traits || []);
     setImageLoaded(false);
     setImageError(false);
@@ -75,6 +75,7 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
     gender,
     summary,
     customAvatarUrl: customAvatarUrl.trim() || undefined,
+    guild: guild.trim() || undefined,
     traits,
   };
 
@@ -84,17 +85,21 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
   const handleReroll = () => {
     setIsRerolling(true);
     setImageLoaded(false);
-    const newSeed = Math.floor(Math.random() * 1000000);
+    const newSeed = `${character.id}-${Date.now()}`;
+    const nextArtVersion = (character.artVersion || 0) + 1;
+    setCustomAvatarUrl('');
     onUpdateCharacter({
       ...character,
       name,
       role,
       gender,
       summary,
-      customAvatarUrl: customAvatarUrl.trim() || undefined,
-      faction: faction.trim() || undefined,
+      customAvatarUrl: undefined,
+      guild: guild.trim() || undefined,
+      faction: guild.trim() || undefined,
       traits,
       imageSeed: newSeed,
+      artVersion: nextArtVersion,
     });
     setTimeout(() => setIsRerolling(false), 800);
   };
@@ -115,7 +120,8 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
       gender,
       summary,
       customAvatarUrl: customAvatarUrl.trim() || undefined,
-      faction: faction.trim() || undefined,
+      guild: guild.trim() || undefined,
+      faction: guild.trim() || undefined,
       traits,
     });
   };
@@ -129,8 +135,10 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
       gender: newGender,
       summary,
       customAvatarUrl: customAvatarUrl.trim() || undefined,
-      faction: faction.trim() || undefined,
+      guild: guild.trim() || undefined,
+      faction: guild.trim() || undefined,
       traits,
+      artVersion: (character.artVersion || 0) + 1,
     });
   };
 
@@ -322,13 +330,13 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 mb-1">Facção / Clã (Opcional):</label>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">Guilda (Opcional):</label>
             <input
               type="text"
-              value={faction}
-              onChange={(e) => setFaction(e.target.value)}
+              value={guild}
+              onChange={(e) => setGuild(e.target.value)}
               onBlur={handleSaveBasic}
-              placeholder="ex: Ordem do Eclipse"
+              placeholder="ex: Guilda do Eclipse"
               className="w-full px-3 py-2 rounded-xl bg-[#09090B] border border-[#27272A] text-sm text-white focus:outline-none focus:border-purple-500"
             />
           </div>
@@ -494,14 +502,16 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
                     const t = e.target.value as ConnectionType;
                     setConnType(t);
                     if (t === 'ally') setConnLabel('Aliado(a)');
-                    if (t === 'rival') setConnLabel('Rival');
+                    if (t === 'rival') setConnLabel('Inimigo');
                     if (t === 'mentor') setConnLabel('Mentor(a)');
+                    if (t === 'same_guild') setConnLabel('Mesma Guilda');
                   }}
                   className="px-2 py-1.5 rounded-xl bg-[#121217] border border-[#27272A] text-xs text-white"
                 >
                   <option value="ally">Aliado</option>
-                  <option value="rival">Rival</option>
+                  <option value="rival">Inimigo</option>
                   <option value="mentor">Mentor</option>
+                  <option value="same_guild">Mesma Guilda</option>
                   <option value="other">Outro</option>
                 </select>
 

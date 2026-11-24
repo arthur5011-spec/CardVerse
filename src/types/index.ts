@@ -1,6 +1,6 @@
 export type PortraitStyle = 'pixel-art' | 'adventurer';
 
-export type ConnectionType = 'ally' | 'rival' | 'mentor' | 'other';
+export type ConnectionType = 'ally' | 'rival' | 'mentor' | 'same_guild' | 'other';
 
 export type Gender = 'male' | 'female' | 'other';
 
@@ -18,11 +18,13 @@ export interface Character {
   traits: Trait[];
   gender?: Gender;
   customAvatarUrl?: string;
-  imageSeed?: number;
+  imageSeed?: number | string;
+  artVersion?: number;
   isProtagonist?: boolean;
   x: number;
   y: number;
-  faction?: string;
+  guild?: string;
+  faction?: string; // backwards compatibility
 }
 
 export interface Connection {
@@ -33,9 +35,22 @@ export interface Connection {
   type: ConnectionType;
 }
 
-export type ConnectionFilter = 'all' | 'ally' | 'rival' | 'mentor';
+export type ConnectionFilter = 'all' | 'ally' | 'rival' | 'mentor' | 'same_guild';
 
 export interface UniverseData {
   characters: Character[];
   connections: Connection[];
+}
+
+export interface RPGMessage {
+  id: string;
+  sender: 'dm' | 'player' | 'dice';
+  text: string;
+  diceRoll?: {
+    d20: number;
+    modifier: number;
+    total: number;
+    outcome: 'crit' | 'success' | 'partial' | 'fail';
+  };
+  timestamp: number;
 }

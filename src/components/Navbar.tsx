@@ -4,12 +4,12 @@ import {
   Sparkles,
   Users,
   Swords,
-  ShieldAlert,
   GraduationCap,
   RotateCcw,
   Trash2,
   Gamepad2,
   Palette,
+  Shield,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -46,11 +46,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               CardVerse <span className="text-purple-400">AI</span>
             </h1>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300">
-              v1.0
+              RPG
             </span>
           </div>
           <p className="text-[10px] text-zinc-400 font-medium">
-            Grafo de Universos • {totalCards} {totalCards === 1 ? 'carta' : 'cartas'}
+            Grafo de Guildas • {totalCards} {totalCards === 1 ? 'carta' : 'cartas'}
           </p>
         </div>
       </div>
@@ -90,7 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }`}
         >
           <Swords className="w-3.5 h-3.5 text-rose-400" />
-          Rivais
+          Inimigos
         </button>
 
         <button
@@ -102,17 +102,29 @@ export const Navbar: React.FC<NavbarProps> = ({
           }`}
         >
           <GraduationCap className="w-3.5 h-3.5 text-sky-400" />
-          Mentores/Outros
+          Mentores
+        </button>
+
+        <button
+          onClick={() => onFilterChange('same_guild')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+            filter === 'same_guild'
+              ? 'bg-indigo-600/30 text-indigo-300 border border-indigo-500/50 shadow-[0_0_12px_rgba(129,140,248,0.3)]'
+              : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5 text-indigo-400" />
+          Mesma Guilda
         </button>
       </div>
 
       {/* Controles à Direita: Seletor de Estilo + Botões de Apoio */}
       <div className="pointer-events-auto flex items-center gap-2">
-        {/* Seletor de Estilo de Retrato: Apenas duas opções ("Pixel Art" e "Ilustração RPG") */}
+        {/* Seletor de Estilo de Retrato: Pixel Art vs Ilustração RPG */}
         <div className="flex items-center p-1 rounded-2xl bg-[#121217]/85 backdrop-blur-md border border-[#27272A] shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
           <button
             onClick={() => onPortraitStyleChange('pixel-art')}
-            title="Estilo Pixel Art (DiceBear pixel-art)"
+            title="Mudar todas as cartas para Estilo Pixel Art"
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               portraitStyle === 'pixel-art'
                 ? 'bg-purple-600 text-white shadow-[0_0_14px_rgba(168,85,247,0.5)]'
@@ -125,7 +137,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             onClick={() => onPortraitStyleChange('adventurer')}
-            title="Estilo Ilustração RPG (DiceBear adventurer)"
+            title="Mudar todas as cartas para Estilo Ilustração RPG"
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               portraitStyle === 'adventurer'
                 ? 'bg-purple-600 text-white shadow-[0_0_14px_rgba(168,85,247,0.5)]'
@@ -144,7 +156,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#121217]/85 backdrop-blur-md border border-[#27272A] text-xs font-semibold text-zinc-300 hover:text-white hover:border-purple-500/50 hover:bg-purple-500/10 transition-all shadow-[0_8px_32px_rgba(0,0,0,0.5)]"
         >
           <RotateCcw className="w-3.5 h-3.5 text-purple-400" />
-          <span className="hidden lg:inline">Carregar Exemplo</span>
+          <span className="hidden lg:inline">Exemplo</span>
         </button>
 
         {/* Botão Limpar Mapa */}

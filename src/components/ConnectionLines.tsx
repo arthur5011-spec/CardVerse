@@ -19,7 +19,6 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
   filter,
   onSelectConnection,
 }) => {
-  // Map of characters by id for quick lookup
   const charMap = React.useMemo(() => {
     const map = new Map<string, Character>();
     for (const c of characters) {
@@ -33,7 +32,8 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
     if (filter === 'all') return true;
     if (filter === 'ally') return conn.type === 'ally';
     if (filter === 'rival') return conn.type === 'rival';
-    if (filter === 'mentor') return conn.type === 'mentor' || conn.type === 'other';
+    if (filter === 'mentor') return conn.type === 'mentor';
+    if (filter === 'same_guild') return conn.type === 'same_guild';
     return true;
   });
 
@@ -54,6 +54,10 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
       strokeColor = '#38bdf8'; // electric blue
       glowColor = 'rgba(56, 189, 248, 0.5)';
       badgeBg = 'bg-blue-950/90 text-blue-300 border-blue-500/50 shadow-blue-950/40';
+    } else if (type === 'same_guild') {
+      strokeColor = '#818cf8'; // indigo neon
+      glowColor = 'rgba(129, 140, 248, 0.5)';
+      badgeBg = 'bg-indigo-950/90 text-indigo-300 border-indigo-500/50 shadow-indigo-950/40';
     } else {
       strokeColor = '#a855f7'; // neon purple
       glowColor = 'rgba(168, 85, 247, 0.5)';
@@ -83,11 +87,6 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
           <feGaussianBlur stdDeviation="3" result="blur" />
           <feComposite in="SourceGraphic" in2="blur" operator="over" />
         </filter>
-        {/* Animated dashes pattern */}
-        <linearGradient id="purpleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#a855f7" />
-          <stop offset="100%" stopColor="#38bdf8" />
-        </linearGradient>
       </defs>
 
       {visibleConnections.map((conn) => {
@@ -109,12 +108,10 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
           isDimmed
         );
 
-        // Smooth cubic Bezier curve calculation
         const dx = x2 - x1;
         const dy = y2 - y1;
         const dist = Math.sqrt(dx * dx + dy * dy);
 
-        // Offset control points perpendicular to the straight line for a nice organic cyber arc
         const curvature = Math.min(60, dist * 0.15);
         const perpX = -dy / (dist || 1);
         const perpY = dx / (dist || 1);
@@ -126,8 +123,6 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
 
         const pathData = `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
 
-        // Midpoint for relationship label pill
-        // Cubic bezier at t = 0.5
         const midX = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2;
         const midY = 0.125 * y1 + 0.375 * cy1 + 0.375 * cy2 + 0.125 * y2;
 
@@ -149,14 +144,14 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
               stroke={strokeColor}
               strokeWidth={strokeWidth}
               strokeLinecap="round"
-              strokeDasharray={conn.type === 'rival' ? '6 4' : 'none'}
+              strokeDasharray={conn.type === 'rival' ? '6 4' : conn.type === 'same_guild' ? '4 2' : 'none'}
             />
 
             {/* Central connection badge pill */}
             <foreignObject
-              x={midX - 75}
+              x={midX - 80}
               y={midY - 14}
-              width={150}
+              width={160}
               height={28}
               className="overflow-visible pointer-events-auto cursor-pointer"
               onClick={() => onSelectConnection?.(conn)}
@@ -165,7 +160,7 @@ export const ConnectionLines: React.FC<ConnectionLinesProps> = ({
                 className={`flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide border shadow-lg backdrop-blur-md transition-all duration-200 select-none hover:scale-105 ${badgeBg}`}
                 title={`${from.name} ↔ ${to.name}: ${conn.label}`}
               >
-                <span className="truncate max-w-[130px]">{conn.label}</span>
+                <span className="truncate max-w-[140px]">{conn.label}</span>
               </div>
             </foreignObject>
           </g>

@@ -6,14 +6,15 @@ export function hashStringToSeed(str: string): number {
     hash = (hash << 5) - hash + str.charCodeAt(i);
     hash |= 0;
   }
-  return Math.abs(hash) % 100000;
+  return Math.abs(hash) % 1000000;
 }
 
 export function buildCharacterPromptEnglish(
   name: string,
   role: string,
   gender: Gender = 'other',
-  traits: Trait[] = []
+  traits: Trait[] = [],
+  style: PortraitStyle = 'adventurer'
 ): string {
   // Gender representation in English
   const genderTerm =
@@ -60,31 +61,39 @@ export function buildCharacterPromptEnglish(
 
   const traitsString = visualTraits.length > 0 ? visualTraits.join(', ') : 'glowing energy aura';
 
-  return `dark fantasy RPG character portrait, ${genderTerm} ${roleTerm}, ${traitsString}, detailed digital painting, dramatic neon lighting, dark moody background, high resolution game card art`;
+  if (style === 'pixel-art') {
+    return `16-bit retro pixel art character portrait sprite, ${genderTerm} ${roleTerm}, ${traitsString}, dark background, sharp pixel contours, vibrant colors, classic 90s RPG video game sprite art`;
+  }
+
+  return `dark fantasy RPG character portrait, ${genderTerm} ${roleTerm}, ${traitsString}, detailed digital painting, dramatic neon lighting, dark moody background, high resolution game card art, masterpiece`;
 }
 
 export function getCharacterArtworkUrl(
   character: Character,
   style: PortraitStyle = 'adventurer'
 ): string {
-  if (character.customAvatarUrl && character.customAvatarUrl.trim().length > 0) {
+  // If character has customAvatarUrl AND it's not a generic placeholder, AND style is adventurer:
+  // But if style is 'pixel-art' or if user clicked reroll, we generate the proper styled artwork!
+  if (style === 'adventurer' && character.customAvatarUrl && !character.imageSeed) {
     return character.customAvatarUrl.trim();
   }
 
   const seed =
     character.imageSeed !== undefined
       ? character.imageSeed
-      : hashStringToSeed(character.name + (character.gender || '') + character.role);
+      : hashStringToSeed(`${character.id}-${character.name}-${character.gender || ''}-${style}`);
 
   const prompt = buildCharacterPromptEnglish(
     character.name,
     character.role,
     character.gender || 'other',
-    character.traits || []
+    character.traits || [],
+    style
   );
 
   const encodedPrompt = encodeURIComponent(prompt);
-  return `https://image.pollinations.ai/prompt/${encodedPrompt}?width=400&height=400&nologo=true&seed=${seed}`;
+  const versionParam = character.artVersion ? `&v=${character.artVersion}` : '';
+  return `https://image.pollinations.ai/prompt/${encodedPrompt}?width=400&height=400&nologo=true&seed=${seed}${versionParam}`;
 }
 
 export function getCharacterFallbackAvatar(

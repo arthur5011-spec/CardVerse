@@ -108,7 +108,10 @@ export function parsePromptTextLocally(
 
     if (rawRel.includes('rival') || rawRel.includes('inimig') || rawRel.includes('advers') || rawRel.includes('opon') || rawRel.includes('contra')) {
       type = 'rival';
-      label = 'Rival Jurado(a)';
+      label = 'Inimigo / Rival';
+    } else if (rawRel.includes('guilda') || rawRel.includes('mesma guilda')) {
+      type = 'same_guild';
+      label = 'Mesma Guilda';
     } else if (rawRel.includes('aliad') || rawRel.includes('amig') || rawRel.includes('parceir') || rawRel.includes('companheir') || rawRel.includes('irmã')) {
       type = 'ally';
       label = 'Aliado(a)';
@@ -245,6 +248,13 @@ export function parsePromptTextLocally(
 
   const characterId = `char-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
+  // Extract Guild if mentioned (e.g. "Guilda do Eclipse", "membro da Guilda X", "Guilda: Y")
+  let guild: string | undefined;
+  const guildMatch = cleanPrompt.match(/(?:guilda|clã|ordem)\s+(?:d[eao]s?\s+)?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç0-9_\-\s]+?)(?:[,.]|$|\be\b|\brival\b|\baliad\b)/i);
+  if (guildMatch) {
+    guild = `Guilda ${capitalize(guildMatch[1].trim())}`;
+  }
+
   const character: Character = {
     id: characterId,
     name: capitalize(rawName),
@@ -252,6 +262,8 @@ export function parsePromptTextLocally(
     summary,
     traits,
     gender,
+    guild,
+    faction: guild,
     x: Math.max(80, Math.min(1200, x)),
     y: Math.max(80, Math.min(700, y)),
   };
