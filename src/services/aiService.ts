@@ -1,4 +1,4 @@
-import { Character, Connection, ConnectionType, Trait } from '../types';
+import { Character, Connection, ConnectionType, Gender, Trait } from '../types';
 import { parsePromptTextLocally } from '../utils/nlpParser';
 
 export interface AIServiceResponse {
@@ -11,12 +11,13 @@ export async function processCharacterPrompt(
   prompt: string,
   existingCharacters: Character[],
   apiKey?: string,
-  canvasCenter = { x: 500, y: 300 }
+  canvasCenter = { x: 500, y: 300 },
+  explicitGender?: Gender
 ): Promise<AIServiceResponse> {
   // If an API key is provided, try calling the Gemini API
   if (apiKey && apiKey.trim().length > 10) {
     try {
-      const response = await callGeminiAPI(prompt, existingCharacters, apiKey.trim(), canvasCenter);
+      const response = await callGeminiAPI(prompt, existingCharacters, apiKey.trim(), canvasCenter, explicitGender);
       return response;
     } catch (err) {
       console.warn('Gemini API request failed or returned error, falling back to smart local parser:', err);
@@ -24,7 +25,7 @@ export async function processCharacterPrompt(
   }
 
   // Instant local smart fallback (works 100% offline and immediately)
-  const localResult = parsePromptTextLocally(prompt, existingCharacters, canvasCenter);
+  const localResult = parsePromptTextLocally(prompt, existingCharacters, canvasCenter, explicitGender);
   const newConnections = resolveRelationships(localResult.character.id, localResult.relationships, existingCharacters);
 
   return {
@@ -38,7 +39,8 @@ async function callGeminiAPI(
   prompt: string,
   existingCharacters: Character[],
   apiKey: string,
-  canvasCenter: { x: number; y: number }
+  canvasCenter: { x: number; y: number },
+  explicitGender?: Gender
 ): Promise<AIServiceResponse> {
   const existingNames = existingCharacters.map((c) => c.name).join(', ');
 
@@ -47,12 +49,14 @@ Extraia do texto do usuário as informações do personagem em JSON estrito.
 Personagens já existentes no mapa: [${existingNames}].
 Se o usuário citar relações com personagens existentes ou novos, inclua no array "relationships" com 'type': 'ally' | 'rival' | 'mentor' | 'other'.
 Atributos-chave ("traits"): no máximo 3 tags curtas, cada uma com um emoji representativo (ex: "⚡ Magia Proibida").
+Gênero ("gender"): 'male' (Masculino), 'female' (Feminino), ou 'other' (Neutro/Outro).
 Resumo ("summary"): 1 frase impactante sintetizando quem é.
 
 Retorne EXATAMENTE no formato JSON:
 {
   "name": "Nome do Personagem",
   "role": "Papel/Título (ex: Mago Sombrio)",
+  "gender": "male",
   "summary": "1 frase resumindo quem ele é",
   "traits": [
     { "label": "Nome da Habilidade", "icon": "⚡" },
@@ -69,7 +73,7 @@ Retorne EXATAMENTE no formato JSON:
       {
         parts: [
           {
-            text: `${systemInstruction}\n\nTexto do usuário: "${prompt}"`,
+            text: `${systemInstruction}\n\nTexto do usuário: "${prompt}"${explicitGender ? `\nGênero preferido: ${explicitGender}` : ''}`,
           },
         ],
       },
@@ -109,12 +113,15 @@ Retorne EXATAMENTE no formato JSON:
     icon: t.icon || '✦',
   }));
 
+  const finalGender: Gender = explicitGender || (['male', 'female', 'other'].includes(parsed.gender) ? parsed.gender : 'other');
+
   const character: Character = {
     id: charId,
     name: parsed.name || 'Novo Personagem',
     role: parsed.role || 'Guerreiro',
     summary: parsed.summary || `${parsed.name} é um ${parsed.role}.`,
     traits: traits.length > 0 ? traits : [{ id: 't1', label: 'Especialista', icon: '✦' }],
+    gender: finalGender,
     x,
     y,
   };
@@ -139,7 +146,6 @@ function resolveRelationships(
     if (!rel.targetName) continue;
     const cleanTarget = rel.targetName.toLowerCase().trim();
 
-    // Match with existing characters
     const foundChar = existingCharacters.find((c) => {
       const cName = c.name.toLowerCase();
       const cFirstName = cName.split(' ')[0];

@@ -2,6 +2,8 @@ export type PortraitStyle = 'pixel-art' | 'adventurer';
 
 export type ConnectionType = 'ally' | 'rival' | 'mentor' | 'other';
 
+export type Gender = 'male' | 'female' | 'other';
+
 export interface Trait {
   id: string;
   label: string;
@@ -14,6 +16,7 @@ export interface Character {
   role: string;
   summary: string;
   traits: Trait[];
+  gender?: Gender;
   customAvatarUrl?: string;
   x: number;
   y: number;

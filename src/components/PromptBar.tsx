@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Send, Settings, Sparkles, Cpu, KeyRound, Check, X, HelpCircle } from 'lucide-react';
+import { Send, Settings, Sparkles, Cpu, KeyRound, Check, X } from 'lucide-react';
+import { Gender } from '../types';
+import { detectGenderFromText } from '../utils/nlpParser';
 
 interface PromptBarProps {
-  onSubmit: (prompt: string) => Promise<void>;
+  onSubmit: (prompt: string, gender?: Gender) => Promise<void>;
   isLoading: boolean;
   apiKey: string;
   onSaveApiKey: (key: string) => void;
@@ -21,16 +23,23 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   onSaveApiKey,
 }) => {
   const [input, setInput] = useState('');
+  const [selectedGenderMode, setSelectedGenderMode] = useState<'auto' | Gender>('auto');
   const [showSettings, setShowSettings] = useState(false);
   const [tempApiKey, setTempApiKey] = useState(apiKey);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // Dynamic detected gender if in 'auto' mode
+  const detectedGender: Gender = selectedGenderMode === 'auto'
+    ? detectGenderFromText(input)
+    : selectedGenderMode;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
     const text = input;
+    const finalGender: Gender = selectedGenderMode === 'auto' ? detectedGender : selectedGenderMode;
     setInput('');
-    await onSubmit(text);
+    await onSubmit(text, finalGender);
   };
 
   const handleSelectQuickPrompt = (prompt: string) => {
@@ -49,21 +58,87 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   return (
     <>
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-3xl flex flex-col items-center gap-2 pointer-events-none">
-        {/* Quick prompt suggestions chips */}
-        <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 px-1 pointer-events-auto scrollbar-none">
-          <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1 shrink-0">
-            <Sparkles className="w-3 h-3 text-purple-400" />
-            Sugestões:
-          </span>
-          {SAMPLE_PROMPTS.map((sample, idx) => (
+        {/* Top Row: Quick prompt suggestions + Gender Selector Pills */}
+        <div className="flex items-center justify-between w-full px-1 pointer-events-auto gap-2">
+          {/* Quick prompt suggestions chips */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none flex-1 min-w-0">
+            <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1 shrink-0">
+              <Sparkles className="w-3 h-3 text-purple-400" />
+              Sugestões:
+            </span>
+            {SAMPLE_PROMPTS.map((sample, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleSelectQuickPrompt(sample)}
+                className="shrink-0 text-[11px] text-zinc-300 hover:text-white bg-[#121217]/85 hover:bg-purple-900/30 border border-[#27272A] hover:border-purple-500/50 px-2.5 py-1 rounded-full transition-all truncate max-w-[240px] shadow-sm backdrop-blur-md"
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
+
+          {/* Gender Selector Controls in Bottom Bar */}
+          <div className="shrink-0 flex items-center p-0.5 rounded-xl bg-[#121217]/90 border border-[#27272A] backdrop-blur-md shadow-md text-[11px]">
             <button
-              key={idx}
-              onClick={() => handleSelectQuickPrompt(sample)}
-              className="shrink-0 text-[11px] text-zinc-300 hover:text-white bg-[#121217]/80 hover:bg-purple-900/30 border border-[#27272A] hover:border-purple-500/50 px-2.5 py-1 rounded-full transition-all truncate max-w-[280px] shadow-sm backdrop-blur-md"
+              type="button"
+              onClick={() => setSelectedGenderMode('auto')}
+              className={`px-2 py-0.5 rounded-lg transition-all font-semibold flex items-center gap-1 ${
+                selectedGenderMode === 'auto'
+                  ? 'bg-purple-600/40 text-purple-200 border border-purple-500/50'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+              title="Detectar automaticamente baseado no texto"
             >
-              {sample}
+              Auto
+              {selectedGenderMode === 'auto' && input.trim().length > 2 && (
+                <span className="text-[9.5px] opacity-80">
+                  ({detectedGender === 'female' ? '♀' : detectedGender === 'male' ? '♂' : '✦'})
+                </span>
+              )}
             </button>
-          ))}
+
+            <button
+              type="button"
+              onClick={() => setSelectedGenderMode('male')}
+              className={`px-2 py-0.5 rounded-lg transition-all font-semibold flex items-center gap-1 ${
+                selectedGenderMode === 'male'
+                  ? 'bg-sky-600/40 text-sky-200 border border-sky-500/50'
+                  : 'text-zinc-400 hover:text-sky-300'
+              }`}
+              title="Forçar gênero Masculino (traços faciais e cabelos masculinos)"
+            >
+              <span>♂</span>
+              <span className="hidden sm:inline">Masc</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedGenderMode('female')}
+              className={`px-2 py-0.5 rounded-lg transition-all font-semibold flex items-center gap-1 ${
+                selectedGenderMode === 'female'
+                  ? 'bg-pink-600/40 text-pink-200 border border-pink-500/50'
+                  : 'text-zinc-400 hover:text-pink-300'
+              }`}
+              title="Forçar gênero Feminino (traços faciais e cabelos femininos)"
+            >
+              <span>♀</span>
+              <span className="hidden sm:inline">Fem</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedGenderMode('other')}
+              className={`px-2 py-0.5 rounded-lg transition-all font-semibold flex items-center gap-1 ${
+                selectedGenderMode === 'other'
+                  ? 'bg-purple-600/40 text-purple-200 border border-purple-500/50'
+                  : 'text-zinc-400 hover:text-purple-300'
+              }`}
+              title="Neutro / Outro"
+            >
+              <span>✦</span>
+              <span className="hidden sm:inline">Neutro</span>
+            </button>
+          </div>
         </div>
 
         {/* Main Floating Input Bar with glowing neon purple border */}
@@ -74,7 +149,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
           {/* Subtle indicator of current engine: Local vs AI */}
           <div
             title={apiKey ? 'Modo Gemini AI ativo' : 'Modo Parser Local Inteligente (ativo sem chave)'}
-            className="flex items-center gap-1.5 pl-3 pr-2 py-1 text-xs font-mono text-purple-300 select-none border-r border-[#27272A]/80 mr-1"
+            className="flex items-center gap-1.5 pl-3 pr-2 py-1 text-xs font-mono text-purple-300 select-none border-r border-[#27272A]/80 mr-1 shrink-0"
           >
             {apiKey ? (
               <span className="flex items-center gap-1 text-emerald-400 font-semibold text-[11px]">
@@ -94,12 +169,12 @@ export const PromptBar: React.FC<PromptBarProps> = ({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Descreva o personagem (ex: Kael, mago sombrio, usa magia proibida, estrategista frio, rival de Lyra)..."
-            className="flex-1 bg-transparent border-none outline-none text-sm text-white placeholder-zinc-500 px-2 py-1.5 font-sans"
+            placeholder="Descreva o personagem (ex: Kael, mago sombrio, usa magia proibida, rival de Lyra)..."
+            className="flex-1 bg-transparent border-none outline-none text-sm text-white placeholder-zinc-500 px-2 py-1.5 font-sans min-w-0"
             disabled={isLoading}
           />
 
-          <div className="flex items-center gap-1 pr-1">
+          <div className="flex items-center gap-1 pr-1 shrink-0">
             {/* Gear Button for optional API key settings */}
             <button
               type="button"
@@ -160,7 +235,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                   Funciona 100% sem chave!
                 </p>
                 O app já possui um <strong>parser local inteligente em JavaScript</strong> capaz de extrair
-                automaticamente nomes, títulos, atributos e conexões sem nenhuma chave ou requisição externa.
+                automaticamente nomes, títulos, atributos, pistas de gênero e conexões sem nenhuma chave ou requisição externa.
               </div>
 
               <div>

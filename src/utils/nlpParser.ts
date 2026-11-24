@@ -1,4 +1,4 @@
-import { Character, Connection, ConnectionType, Trait } from '../types';
+import { Character, Connection, ConnectionType, Gender, Trait } from '../types';
 
 interface ParseResult {
   character: Character;
@@ -40,34 +40,69 @@ function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+export function detectGenderFromText(text: string): Gender {
+  const lower = ` ${text.toLowerCase()} `;
+
+  // Female cues: words, pronouns, titles, adjectives
+  const femalePatterns = [
+    /\b(ela|dela|uma|a|maga|feiticeira|bruxa|rainha|princesa|dama|caçadora|guerreira|paladina|irmã|mestra|senhora|heroína|infiltradora|arqueira|monja|vilã|espiã|menina|mulher|garota|senhorita|sacerdotisa|ladra)\b/,
+    /\b(sombria|antiga|fria|astral|estelar|renegada|destemida|mortal|lendária)\b/,
+  ];
+
+  // Male cues: words, pronouns, titles, adjectives
+  const malePatterns = [
+    /\b(ele|dele|um|o|mago|feiticeiro|bruxo|rei|príncipe|lorde|caçador|guerreiro|paladino|irmão|mestre|senhor|herói|infiltrador|arqueiro|monge|vilão|espião|menino|homem|rapaz|sacerdote|comandante|ladino|cavaleiro)\b/,
+    /\b(sombrio|antigo|frio|renegado|destemido|lendário|ancestral)\b/,
+  ];
+
+  let femaleScore = 0;
+  let maleScore = 0;
+
+  for (const pat of femalePatterns) {
+    const matches = lower.match(new RegExp(pat, 'g'));
+    if (matches) femaleScore += matches.length * 2;
+  }
+
+  for (const pat of malePatterns) {
+    const matches = lower.match(new RegExp(pat, 'g'));
+    if (matches) maleScore += matches.length * 2;
+  }
+
+  if (femaleScore > maleScore) return 'female';
+  if (maleScore > femaleScore) return 'male';
+  return 'other';
+}
+
 export function parsePromptTextLocally(
   prompt: string,
   existingCharacters: Character[],
-  canvasCenter = { x: 500, y: 300 }
+  canvasCenter = { x: 500, y: 300 },
+  explicitGender?: Gender
 ): ParseResult {
   const cleanPrompt = prompt.trim();
   const lowerPrompt = cleanPrompt.toLowerCase();
 
-  // 1. Identify relationships from known characters or patterns
+  // 1. Detect gender (explicit or inferred from prompt)
+  const gender: Gender =
+    explicitGender && explicitGender !== 'other'
+      ? explicitGender
+      : detectGenderFromText(cleanPrompt);
+
+  // 2. Identify relationships from known characters or patterns
   const relationships: Array<{
     targetName: string;
     label: string;
     type: ConnectionType;
   }> = [];
 
-  // Patterns for relation detection:
-  // e.g. "rival de Lyra", "inimigo de Thorne", "aliado de Kael", "mentor de Zephyr"
   const relationRegex = /(rival|inimig[oa]|adversári[oa]|oponente|contra|aliad[oa]|amig[oa]|irmã[oa]|parceir[oa]|companheir[oa]|mentor|mestre|discípul[oa]|aprendiz|protegid[oa])\s+(?:de|da|do|com)?\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇa-záéíóúâêôãõç0-9_\-\s]+?)(?:[,.]|$|\be\b|\bmas\b)/gi;
 
   let match: RegExpExecArray | null;
   while ((match = relationRegex.exec(cleanPrompt)) !== null) {
     const rawRel = match[1].toLowerCase();
     let target = match[2].trim();
-
-    // Clean target from trailing words like "e", "com", etc.
     target = target.replace(/^(de|da|do|a|o)\s+/i, '').trim();
 
-    // Determine type
     let type: ConnectionType = 'other';
     let label = 'Conexão';
 
@@ -91,7 +126,6 @@ export function parsePromptTextLocally(
     }
   }
 
-  // Also check if any existing character name is explicitly mentioned along with context
   for (const char of existingCharacters) {
     const charNameLower = char.name.toLowerCase();
     const charFirstNameLower = char.name.split(' ')[0].toLowerCase();
@@ -99,7 +133,6 @@ export function parsePromptTextLocally(
       (lowerPrompt.includes(charNameLower) || lowerPrompt.includes(charFirstNameLower)) &&
       !relationships.some((r) => r.targetName.toLowerCase() === charNameLower || r.targetName.toLowerCase() === charFirstNameLower)
     ) {
-      // Find relation keywords near the character name
       if (lowerPrompt.includes('rival') || lowerPrompt.includes('inimig') || lowerPrompt.includes('contra')) {
         relationships.push({
           targetName: char.name,
@@ -122,18 +155,15 @@ export function parsePromptTextLocally(
     }
   }
 
-  // 2. Extract Character Name
-  // Split by comma or colon or sentence
+  // 3. Extract Character Name
   let rawName = '';
   let restText = cleanPrompt;
 
-  // If starts with "Kael, ..." or "Nome: Kael" or "Kael - ..."
   const colonMatch = cleanPrompt.match(/^([^,:\-–]+)[,:\-–](.*)$/);
   if (colonMatch) {
     rawName = colonMatch[1].trim();
     restText = colonMatch[2].trim();
   } else {
-    // If no comma or colon, take first 2-3 words
     const words = cleanPrompt.split(/\s+/);
     if (words.length > 2) {
       rawName = words.slice(0, 2).join(' ');
@@ -144,12 +174,11 @@ export function parsePromptTextLocally(
     }
   }
 
-  // Clean rawName if it has filler like "Criar", "Adicione", "O personagem"
   rawName = rawName.replace(/^(criar|adicione|novo|nova|o|a|um|uma|personagem)\s+/i, '').trim();
   if (!rawName) rawName = 'Guerreiro Desconhecido';
 
-  // 3. Extract Role / Title
-  let role = 'Aventureiro(a)';
+  // 4. Extract Role / Title
+  let role = gender === 'female' ? 'Aventureira' : 'Aventureiro';
   const clauses = restText
     .split(/[,;.]/)
     .map((c) => c.trim())
@@ -169,7 +198,7 @@ export function parsePromptTextLocally(
     }
   }
 
-  // 4. Extract Traits (up to 3)
+  // 5. Extract Traits (up to 3)
   const traits: Trait[] = [];
   const candidateTraitPool: string[] = [];
 
@@ -190,7 +219,6 @@ export function parsePromptTextLocally(
     }
   }
 
-  // Default traits if none extracted
   if (candidateTraitPool.length === 0) {
     candidateTraitPool.push('Energia Arcano-Tecnológica');
     candidateTraitPool.push('Mente Estratégica');
@@ -206,10 +234,10 @@ export function parsePromptTextLocally(
     });
   }
 
-  // 5. Generate Summary
-  const summary = `${capitalize(rawName)} é um(a) ${role.toLowerCase()} focado(a) em ${traits.map((t) => t.label.toLowerCase()).join(' e ')}.`;
+  // 6. Generate Summary
+  const article = gender === 'female' ? 'uma' : 'um';
+  const summary = `${capitalize(rawName)} é ${article} ${role.toLowerCase()} focado(a) em ${traits.map((t) => t.label.toLowerCase()).join(' e ')}.`;
 
-  // Compute organic coordinates around canvas center with slight random offset
   const randomAngle = Math.random() * Math.PI * 2;
   const distance = 160 + Math.random() * 120;
   const x = Math.round(canvasCenter.x + Math.cos(randomAngle) * distance);
@@ -223,6 +251,7 @@ export function parsePromptTextLocally(
     role,
     summary,
     traits,
+    gender,
     x: Math.max(80, Math.min(1200, x)),
     y: Math.max(80, Math.min(700, y)),
   };

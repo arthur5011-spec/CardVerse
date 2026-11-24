@@ -3,6 +3,7 @@ import {
   Character,
   Connection,
   ConnectionFilter,
+  Gender,
   PortraitStyle,
 } from './types';
 import { INITIAL_UNIVERSE } from './data/sampleUniverse';
@@ -239,7 +240,7 @@ export const App: React.FC = () => {
   }, []);
 
   // Process prompt input (via AI or smart local parser)
-  const handlePromptSubmit = async (promptText: string) => {
+  const handlePromptSubmit = async (promptText: string, gender?: Gender) => {
     setIsProcessing(true);
     try {
       // Calculate center in canvas coordinates for placing new character
@@ -250,7 +251,8 @@ export const App: React.FC = () => {
         promptText,
         characters,
         apiKey,
-        { x: canvasCenterX, y: canvasCenterY }
+        { x: canvasCenterX, y: canvasCenterY },
+        gender
       );
 
       // Add character to list

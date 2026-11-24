@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Character, Connection, ConnectionType, PortraitStyle, Trait } from '../types';
+import { Character, Connection, ConnectionType, Gender, PortraitStyle, Trait } from '../types';
 import { getCharacterAvatarUrl } from '../utils/avatar';
 import {
   X,
@@ -7,12 +7,6 @@ import {
   Plus,
   Save,
   Link,
-  ShieldAlert,
-  Swords,
-  Users,
-  GraduationCap,
-  ExternalLink,
-  Image as ImageIcon,
 } from 'lucide-react';
 
 interface CharacterDrawerProps {
@@ -42,6 +36,7 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
 
   const [name, setName] = useState(character.name);
   const [role, setRole] = useState(character.role);
+  const [gender, setGender] = useState<Gender>(character.gender || 'other');
   const [summary, setSummary] = useState(character.summary);
   const [customAvatarUrl, setCustomAvatarUrl] = useState(character.customAvatarUrl || '');
   const [faction, setFaction] = useState(character.faction || '');
@@ -56,24 +51,22 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
   const [connLabel, setConnLabel] = useState('Aliado(a)');
   const [connType, setConnType] = useState<ConnectionType>('ally');
 
-  // Synchronize when selected character changes
   useEffect(() => {
     setName(character.name);
     setRole(character.role);
+    setGender(character.gender || 'other');
     setSummary(character.summary);
     setCustomAvatarUrl(character.customAvatarUrl || '');
     setFaction(character.faction || '');
     setTraits(character.traits || []);
   }, [character]);
 
-  const avatarUrl = getCharacterAvatarUrl(name, portraitStyle, customAvatarUrl);
+  const avatarUrl = getCharacterAvatarUrl(name, portraitStyle, customAvatarUrl, gender);
 
-  // Filter connections involving this character
   const relatedConnections = connections.filter(
     (c) => c.fromId === character.id || c.toId === character.id
   );
 
-  // Available characters to connect to
   const availableToConnect = allCharacters.filter(
     (c) => c.id !== character.id && !relatedConnections.some((rc) => rc.fromId === c.id || rc.toId === c.id)
   );
@@ -83,6 +76,21 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
       ...character,
       name,
       role,
+      gender,
+      summary,
+      customAvatarUrl: customAvatarUrl.trim() || undefined,
+      faction: faction.trim() || undefined,
+      traits,
+    });
+  };
+
+  const handleGenderChange = (newGender: Gender) => {
+    setGender(newGender);
+    onUpdateCharacter({
+      ...character,
+      name,
+      role,
+      gender: newGender,
       summary,
       customAvatarUrl: customAvatarUrl.trim() || undefined,
       faction: faction.trim() || undefined,
@@ -139,22 +147,95 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
 
       {/* Drawer Body (Scrollable) */}
       <div className="flex-1 overflow-y-auto p-5 space-y-6">
-        {/* Avatar preview and basic info */}
-        <div className="flex items-center gap-4 p-3 rounded-2xl bg-[#181822] border border-[#27272A]">
-          <div className="relative w-20 h-20 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-500 p-0.5 shadow-[0_0_15px_rgba(168,85,247,0.4)] shrink-0">
-            <div className="w-full h-full rounded-[10px] bg-[#09090B] overflow-hidden">
-              <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
+        {/* Avatar preview with stylized card frame */}
+        <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-[#181822] border border-[#27272A] shadow-inner">
+          <div className="relative w-24 h-28 rounded-xl bg-gradient-to-tr from-purple-600 via-pink-600 to-sky-400 p-0.5 shadow-[0_0_20px_rgba(168,85,247,0.35)] shrink-0 overflow-hidden">
+            <div className="w-full h-full rounded-[10px] bg-[#0c0c11] overflow-hidden relative flex items-center justify-center">
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `radial-gradient(circle at 50% 50%, ${
+                    gender === 'female'
+                      ? 'rgba(217, 70, 239, 0.3)'
+                      : gender === 'male'
+                      ? 'rgba(56, 189, 248, 0.3)'
+                      : 'rgba(168, 85, 247, 0.3)'
+                  } 0%, rgba(12, 12, 17, 0.95) 100%)`,
+                }}
+              />
+              <img src={avatarUrl} alt={name} className="w-full h-full object-contain relative z-10" />
+              <div className="absolute inset-0 shadow-[inset_0_0_15px_rgba(0,0,0,0.85)] pointer-events-none z-20" />
             </div>
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-mono text-purple-400 font-semibold uppercase">
-              ID: {character.id.slice(-6)}
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className="text-[10px] font-mono text-purple-400 font-semibold uppercase">
+                ID: {character.id.slice(-6)}
+              </span>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded border font-semibold ${
+                  gender === 'female'
+                    ? 'text-pink-300 border-pink-500/30 bg-pink-500/10'
+                    : gender === 'male'
+                    ? 'text-sky-300 border-sky-500/30 bg-sky-500/10'
+                    : 'text-purple-300 border-purple-500/30 bg-purple-500/10'
+                }`}
+              >
+                {gender === 'female' ? '♀ Feminino' : gender === 'male' ? '♂ Masculino' : '✦ Neutro'}
+              </span>
             </div>
             <div className="text-base font-bold text-white truncate">{name}</div>
             <div className="text-xs text-zinc-400 truncate">{role}</div>
             <div className="text-[10px] text-zinc-500 mt-1 font-mono">
-              Estilo atual: {portraitStyle === 'pixel-art' ? 'Pixel Art' : 'Ilustração RPG'}
+              Estilo: {portraitStyle === 'pixel-art' ? 'Pixel Art' : 'Ilustração RPG'}
             </div>
+          </div>
+        </div>
+
+        {/* Seletor de Gênero */}
+        <div>
+          <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+            Gênero do Personagem (Ajusta traços, cabelos e acessórios):
+          </label>
+          <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-[#09090B] border border-[#27272A]">
+            <button
+              type="button"
+              onClick={() => handleGenderChange('male')}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                gender === 'male'
+                  ? 'bg-sky-600/30 text-sky-200 border border-sky-500/60 shadow-[0_0_12px_rgba(56,189,248,0.3)]'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+            >
+              <span>♂</span>
+              <span>Masculino</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGenderChange('female')}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                gender === 'female'
+                  ? 'bg-pink-600/30 text-pink-200 border border-pink-500/60 shadow-[0_0_12px_rgba(244,63,94,0.3)]'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+            >
+              <span>♀</span>
+              <span>Feminino</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGenderChange('other')}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                gender === 'other'
+                  ? 'bg-purple-600/30 text-purple-200 border border-purple-500/60 shadow-[0_0_12px_rgba(168,85,247,0.3)]'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+            >
+              <span>✦</span>
+              <span>Neutro</span>
+            </button>
           </div>
         </div>
 
