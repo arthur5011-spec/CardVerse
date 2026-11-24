@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Character, PortraitStyle } from '../types';
 import { getCharacterArtworkUrl, getCharacterFallbackAvatar } from '../utils/avatar';
+import { fetchAndCacheArtwork, removeImageFromCache } from '../utils/imageCache';
 import { CARD_WIDTH, CARD_HEIGHT } from './ConnectionLines';
 import { Edit3, RefreshCw, UserCheck } from 'lucide-react';
 
@@ -25,24 +26,49 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   onDragStart,
   onRerollArtwork,
 }) => {
+  const [displaySrc, setDisplaySrc] = useState<string>('');
   const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
   const [isRerolling, setIsRerolling] = useState(false);
 
-  const artworkUrl = getCharacterArtworkUrl(character, portraitStyle);
   const fallbackUrl = getCharacterFallbackAvatar(character.name, portraitStyle, character.gender);
+  const rawArtworkUrl = getCharacterArtworkUrl(character, portraitStyle);
+  const cacheKey = `char_art_${character.id}_${character.imageSeed || 0}`;
 
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
 
-  // Reset loading state if the image URL changes (e.g. on reroll)
+  // Load image with IndexedDB Cache & Fallback
   useEffect(() => {
+    let isMounted = true;
     setImageLoaded(false);
-    setImageError(false);
-  }, [artworkUrl]);
+
+    // 1. If character has a pre-rendered customAvatarUrl, load directly with 0 quota
+    if (character.customAvatarUrl && character.customAvatarUrl.trim().length > 0) {
+      setDisplaySrc(character.customAvatarUrl);
+      return;
+    }
+
+    // 2. Otherwise load through IndexedDB permanent cache
+    fetchAndCacheArtwork(cacheKey, rawArtworkUrl)
+      .then((cachedUrl) => {
+        if (isMounted) {
+          setDisplaySrc(cachedUrl);
+        }
+      })
+      .catch((err) => {
+        console.warn('Artwork load error, using graceful fallback:', err);
+        if (isMounted) {
+          setDisplaySrc(fallbackUrl);
+          setImageLoaded(true);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [cacheKey, character.customAvatarUrl, rawArtworkUrl, fallbackUrl]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    // Don't trigger card drag if clicking on interactive buttons
     if ((e.target as HTMLElement).closest('button')) return;
     e.stopPropagation();
     dragStartPos.current = { x: e.clientX, y: e.clientY };
@@ -55,10 +81,14 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     onSelect(character.id);
   };
 
-  const handleRerollClick = (e: React.MouseEvent) => {
+  const handleRerollClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsRerolling(true);
     setImageLoaded(false);
+
+    // Clear existing cached image for this character
+    await removeImageFromCache(cacheKey);
+
     if (onRerollArtwork) {
       onRerollArtwork(character.id);
     }
@@ -67,7 +97,6 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
 
   const isDimmed = hasSelection && !isSelected && !isConnectedToSelected;
 
-  // Protagonist border and glowing effects
   let borderClass = 'border-[#27272A] hover:border-purple-500/60 hover:shadow-[0_0_24px_rgba(168,85,247,0.3)]';
   if (character.isProtagonist) {
     borderClass =
@@ -129,7 +158,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent animate-pulse" />
                 <div className="w-8 h-8 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin mb-2" />
                 <span className="text-[10px] font-mono text-purple-300/80 tracking-wider">
-                  Gerando Arte AI...
+                  Carregando Arte...
                 </span>
               </div>
             )}
@@ -137,20 +166,22 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
             {/* Micro scanline texture */}
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_50%,rgba(0,0,0,0.35)_51%)] bg-[length:100%_4px] pointer-events-none opacity-25 z-10" />
 
-            {/* Imagem do Retrato (Pollinations AI de Alta Qualidade) */}
-            <img
-              src={imageError ? fallbackUrl : artworkUrl}
-              alt={character.name}
-              loading="lazy"
-              onLoad={() => setImageLoaded(true)}
-              onError={() => {
-                setImageError(true);
-                setImageLoaded(true);
-              }}
-              className={`w-full h-full object-cover filter transition-all duration-500 pointer-events-none select-none group-hover:scale-105 ${
-                imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-              }`}
-            />
+            {/* Imagem do Retrato (Cached / High Res) */}
+            {displaySrc && (
+              <img
+                src={displaySrc}
+                alt={character.name}
+                loading="lazy"
+                onLoad={() => setImageLoaded(true)}
+                onError={() => {
+                  setDisplaySrc(fallbackUrl);
+                  setImageLoaded(true);
+                }}
+                className={`w-full h-full object-cover filter transition-all duration-500 pointer-events-none select-none group-hover:scale-105 ${
+                  imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+                }`}
+              />
+            )}
 
             {/* Vinheta interna profunda para fundir a arte à carta */}
             <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_24px_rgba(0,0,0,0.85),inset_0_0_6px_rgba(168,85,247,0.3)] z-10" />

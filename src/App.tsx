@@ -16,8 +16,8 @@ import { CharacterDrawer } from './components/CharacterDrawer';
 import { CanvasControls } from './components/CanvasControls';
 import { processCharacterPrompt } from './services/aiService';
 
-const STORAGE_KEY_CHARACTERS = 'cardverse_characters_v1';
-const STORAGE_KEY_CONNECTIONS = 'cardverse_connections_v1';
+const STORAGE_KEY_CHARACTERS = 'cardverse_characters_v2';
+const STORAGE_KEY_CONNECTIONS = 'cardverse_connections_v2';
 const STORAGE_KEY_STYLE = 'cardverse_portrait_style_v1';
 const STORAGE_KEY_APIKEY = 'cardverse_gemini_api_key_v1';
 
