@@ -264,6 +264,8 @@ export function parsePromptTextLocally(
     gender,
     guild,
     faction: guild,
+    realisticSeed: `${characterId}-real-${Date.now()}`,
+    pixelSeed: `${characterId}-px-${Date.now()}`,
     x: Math.max(80, Math.min(1200, x)),
     y: Math.max(80, Math.min(700, y)),
   };

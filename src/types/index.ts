@@ -17,14 +17,19 @@ export interface Character {
   summary: string;
   traits: Trait[];
   gender?: Gender;
-  customAvatarUrl?: string;
-  imageSeed?: number | string;
-  artVersion?: number;
+  guild?: string;
+  faction?: string; // backwards compatibility
   isProtagonist?: boolean;
   x: number;
   y: number;
-  guild?: string;
-  faction?: string; // backwards compatibility
+
+  // Independent style seeds & URLs (Memória separada por estilo)
+  realisticSeed: number | string;
+  pixelSeed: number | string;
+  realisticImageUrl?: string;
+  pixelImageUrl?: string;
+  customAvatarUrl?: string; // manual override if user enters custom URL in drawer
+  artVersion?: number;
 }
 
 export interface Connection {

@@ -13,14 +13,11 @@ export function buildCharacterPromptEnglish(
   name: string,
   role: string,
   gender: Gender = 'other',
-  traits: Trait[] = [],
-  style: PortraitStyle = 'adventurer'
+  traits: Trait[] = []
 ): string {
-  // Gender representation in English
   const genderTerm =
     gender === 'female' ? 'female' : gender === 'male' ? 'male' : 'mystic androgynous cyber';
 
-  // Role translation & enrichment
   const lowerRole = role.toLowerCase();
   let roleTerm = lowerRole;
   if (lowerRole.includes('mago') || lowerRole.includes('maga') || lowerRole.includes('feiticeir')) {
@@ -41,7 +38,6 @@ export function buildCharacterPromptEnglish(
     roleTerm = 'renegade biohacker scientist';
   }
 
-  // Trait translation & visual elements
   const visualTraits: string[] = [];
   for (const t of traits.slice(0, 3)) {
     const l = t.label.toLowerCase();
@@ -61,57 +57,86 @@ export function buildCharacterPromptEnglish(
 
   const traitsString = visualTraits.length > 0 ? visualTraits.join(', ') : 'glowing energy aura';
 
-  if (style === 'pixel-art') {
-    return `16-bit retro pixel art character portrait sprite, ${genderTerm} ${roleTerm}, ${traitsString}, dark background, sharp pixel contours, vibrant colors, classic 90s RPG video game sprite art`;
-  }
-
   return `dark fantasy RPG character portrait, ${genderTerm} ${roleTerm}, ${traitsString}, detailed digital painting, dramatic neon lighting, dark moody background, high resolution game card art, masterpiece`;
 }
 
+/**
+ * Returns the exact image URL corresponding to the current style (Pixel Art vs Realistic).
+ * Uses realisticSeed when in adventurer mode, and pixelSeed when in pixel-art mode.
+ */
 export function getCharacterArtworkUrl(
   character: Character,
   style: PortraitStyle = 'adventurer'
 ): string {
-  // If character has customAvatarUrl AND it's not a generic placeholder, AND style is adventurer:
-  // But if style is 'pixel-art' or if user clicked reroll, we generate the proper styled artwork!
-  if (style === 'adventurer' && character.customAvatarUrl && !character.imageSeed) {
+  // Manual override if user set a custom URL in drawer
+  if (character.customAvatarUrl && character.customAvatarUrl.trim().length > 0) {
     return character.customAvatarUrl.trim();
   }
 
-  const seed =
-    character.imageSeed !== undefined
-      ? character.imageSeed
-      : hashStringToSeed(`${character.id}-${character.name}-${character.gender || ''}-${style}`);
+  // 1. Pixel Art Mode (True Pixel Grid)
+  if (style === 'pixel-art') {
+    if (character.pixelImageUrl && character.pixelImageUrl.trim().length > 0) {
+      return character.pixelImageUrl.trim();
+    }
 
+    const pixelSeed = encodeURIComponent(String(character.pixelSeed || `${character.id}-px`));
+    const params = new URLSearchParams();
+    params.set('seed', pixelSeed);
+    params.set('backgroundColor', '18181b');
+
+    if (character.gender === 'female') {
+      params.set('beardProbability', '0');
+      params.set(
+        'hair',
+        'long01,long02,long03,long04,long05,long06,long07,long08,long09,long10,long11,long12,long13,long14,long15,long16,long17,long18,long19,long20,long21'
+      );
+    } else if (character.gender === 'male') {
+      params.set(
+        'hair',
+        'short01,short02,short03,short04,short05,short06,short07,short08,short09,short10,short11,short12,short13,short14,short15,short16,short17,short18,short19,short20,short21,short22,short23,short24'
+      );
+    }
+
+    return `https://api.dicebear.com/9.x/pixel-art/svg?${params.toString()}`;
+  }
+
+  // 2. Realistic / RPG Illustration Mode
+  if (character.realisticImageUrl && character.realisticImageUrl.trim().length > 0) {
+    return character.realisticImageUrl.trim();
+  }
+
+  const seed = encodeURIComponent(String(character.realisticSeed || `${character.id}-real`));
   const prompt = buildCharacterPromptEnglish(
     character.name,
     character.role,
     character.gender || 'other',
-    character.traits || [],
-    style
+    character.traits || []
   );
 
-  const encodedPrompt = encodeURIComponent(prompt);
-  const versionParam = character.artVersion ? `&v=${character.artVersion}` : '';
-  return `https://image.pollinations.ai/prompt/${encodedPrompt}?width=400&height=400&nologo=true&seed=${seed}${versionParam}`;
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=400&height=400&nologo=true&seed=${seed}`;
 }
 
-export function getCharacterFallbackAvatar(
-  name: string,
-  style: PortraitStyle,
-  gender: Gender = 'other'
+/**
+ * Robust fallback if external image generation is delayed or blocked
+ */
+export function getCharacterFallbackArtwork(
+  character: Character,
+  style: PortraitStyle = 'adventurer'
 ): string {
-  const cleanSeed = encodeURIComponent(name.trim() || 'Hero');
-  const params = new URLSearchParams();
-  params.set('seed', cleanSeed);
-  params.set('backgroundType', 'gradientLinear');
-  params.set('backgroundRotation', '135');
+  const seed = encodeURIComponent(String(style === 'pixel-art' ? character.pixelSeed : character.realisticSeed));
 
   if (style === 'pixel-art') {
-    params.set('backgroundColor', gender === 'female' ? '1e1b4b' : '18181b');
-    return `https://api.dicebear.com/9.x/pixel-art/svg?${params.toString()}`;
+    return `https://api.dicebear.com/9.x/pixel-art/svg?seed=${seed}&backgroundColor=18181b`;
   }
 
-  params.set('backgroundColor', gender === 'female' ? '09090b,3b0764' : '09090b,1e1b4b');
+  const params = new URLSearchParams();
+  params.set('seed', seed);
+  params.set('backgroundType', 'gradientLinear');
+  params.set('backgroundRotation', '135');
+  params.set(
+    'backgroundColor',
+    character.gender === 'female' ? '09090b,3b0764' : '09090b,1e1b4b'
+  );
+
   return `https://api.dicebear.com/9.x/adventurer/svg?${params.toString()}`;
 }

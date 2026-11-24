@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Character, PortraitStyle } from '../types';
-import { getCharacterArtworkUrl, getCharacterFallbackAvatar } from '../utils/avatar';
-import { fetchAndCacheArtwork, removeImageFromCache } from '../utils/imageCache';
+import { getCharacterArtworkUrl, getCharacterFallbackArtwork } from '../utils/avatar';
 import { CARD_WIDTH, CARD_HEIGHT } from './ConnectionLines';
 import { Edit3, RefreshCw, UserCheck, Shield } from 'lucide-react';
 
@@ -26,46 +25,20 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   onDragStart,
   onRerollArtwork,
 }) => {
-  const [displaySrc, setDisplaySrc] = useState<string>('');
+  const currentArtworkUrl = getCharacterArtworkUrl(character, portraitStyle);
+  const fallbackUrl = getCharacterFallbackArtwork(character, portraitStyle);
+
+  const [imgSrc, setImgSrc] = useState<string>(currentArtworkUrl);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isRerolling, setIsRerolling] = useState(false);
 
-  const fallbackUrl = getCharacterFallbackAvatar(character.name, portraitStyle, character.gender);
-  const rawArtworkUrl = getCharacterArtworkUrl(character, portraitStyle);
-  const cacheKey = `char_art_${character.id}_${portraitStyle}_${character.imageSeed || 'init'}_${character.artVersion || 0}`;
-
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
 
-  // Load image with IndexedDB Cache & Fallback
+  // When artwork URL or style changes, reset image source & loading state immediately
   useEffect(() => {
-    let isMounted = true;
+    setImgSrc(currentArtworkUrl);
     setImageLoaded(false);
-
-    // 1. If adventurer style and pre-rendered default customAvatarUrl is present and not rerolled
-    if (portraitStyle === 'adventurer' && character.customAvatarUrl && !character.imageSeed) {
-      setDisplaySrc(character.customAvatarUrl);
-      return;
-    }
-
-    // 2. Otherwise load styled artwork (Pixel Art or RPG Painting) through IndexedDB cache
-    fetchAndCacheArtwork(cacheKey, rawArtworkUrl)
-      .then((cachedUrl) => {
-        if (isMounted) {
-          setDisplaySrc(cachedUrl);
-        }
-      })
-      .catch((err) => {
-        console.warn('Artwork load error, using graceful fallback:', err);
-        if (isMounted) {
-          setDisplaySrc(fallbackUrl);
-          setImageLoaded(true);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [cacheKey, character.customAvatarUrl, character.imageSeed, rawArtworkUrl, fallbackUrl, portraitStyle]);
+  }, [currentArtworkUrl, portraitStyle]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -81,18 +54,15 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     onSelect(character.id);
   };
 
-  const handleRerollClick = async (e: React.MouseEvent) => {
+  const handleRerollClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsRerolling(true);
     setImageLoaded(false);
 
-    // Clear existing cached image for this specific character & style
-    await removeImageFromCache(cacheKey);
-
     if (onRerollArtwork) {
       onRerollArtwork(character.id);
     }
-    setTimeout(() => setIsRerolling(false), 800);
+    setTimeout(() => setIsRerolling(false), 900);
   };
 
   const isDimmed = hasSelection && !isSelected && !isConnectedToSelected;
@@ -159,8 +129,12 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0d0d12] overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent animate-pulse" />
                 <div className="w-8 h-8 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin mb-2" />
-                <span className="text-[10px] font-mono text-purple-300/80 tracking-wider">
-                  Carregando {portraitStyle === 'pixel-art' ? 'Pixel Art...' : 'Arte RPG...'}
+                <span className="text-[10px] font-mono text-purple-300 tracking-wider">
+                  {isRerolling
+                    ? 'Gerando nova arte...'
+                    : portraitStyle === 'pixel-art'
+                    ? 'Carregando Pixel Art...'
+                    : 'Carregando Arte RPG...'}
                 </span>
               </div>
             )}
@@ -168,22 +142,23 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
             {/* Micro scanline texture */}
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_50%,rgba(0,0,0,0.35)_51%)] bg-[length:100%_4px] pointer-events-none opacity-25 z-10" />
 
-            {/* Imagem do Retrato (Cached / High Res) */}
-            {displaySrc && (
-              <img
-                src={displaySrc}
-                alt={character.name}
-                loading="lazy"
-                onLoad={() => setImageLoaded(true)}
-                onError={() => {
-                  setDisplaySrc(fallbackUrl);
-                  setImageLoaded(true);
-                }}
-                className={`w-full h-full object-cover filter transition-all duration-500 pointer-events-none select-none group-hover:scale-105 ${
-                  imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-                }`}
-              />
-            )}
+            {/* Imagem do Retrato (chaveada pela URL exata) */}
+            <img
+              key={imgSrc}
+              src={imgSrc}
+              alt={character.name}
+              loading="lazy"
+              onLoad={() => setImageLoaded(true)}
+              onError={() => {
+                if (imgSrc !== fallbackUrl) {
+                  setImgSrc(fallbackUrl);
+                }
+                setImageLoaded(true);
+              }}
+              className={`w-full h-full object-cover filter transition-all duration-500 pointer-events-none select-none group-hover:scale-105 ${
+                imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+              }`}
+            />
 
             {/* Vinheta interna profunda para fundir a arte à carta */}
             <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_24px_rgba(0,0,0,0.85),inset_0_0_6px_rgba(168,85,247,0.3)] z-10" />
@@ -202,19 +177,21 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
               <span>{genderSymbol}</span>
             </div>
 
-            {/* Botão Discreto de "Nova Arte" (Reroll) no Topo Direito */}
+            {/* Botão de "Trocar Arte" (Reroll) no Topo Direito */}
             <button
               type="button"
               onClick={handleRerollClick}
-              title="Gerar nova variação de arte (Reroll)"
-              className="absolute top-2 right-2 z-20 flex items-center gap-1 px-2 py-1 rounded-lg bg-black/75 hover:bg-purple-900/80 border border-purple-500/40 text-[10px] font-semibold text-purple-200 hover:text-white backdrop-blur-md transition-all shadow-md active:scale-95 group/btn"
+              title={`Trocar Arte (${portraitStyle === 'pixel-art' ? 'Pixel Art' : 'Realista'})`}
+              className="absolute top-2 right-2 z-20 flex items-center gap-1 px-2 py-1 rounded-lg bg-black/80 hover:bg-purple-900 border border-purple-500/50 text-[10px] font-semibold text-purple-200 hover:text-white backdrop-blur-md transition-all shadow-md active:scale-95 group/btn"
             >
               <RefreshCw
                 className={`w-3 h-3 text-purple-300 transition-transform ${
                   isRerolling ? 'animate-spin' : 'group-hover/btn:rotate-180 duration-500'
                 }`}
               />
-              <span className="opacity-0 group-hover:opacity-100 transition-opacity">Nova Arte</span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                Trocar Arte
+              </span>
             </button>
 
             {/* Botão de Editar no Canto Inferior Direito da Arte */}
