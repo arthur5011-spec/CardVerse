@@ -272,6 +272,47 @@ export const App: React.FC = () => {
     }
   };
 
+  // Create protagonist (You / Profile)
+  const handleCreateProtagonist = async (name: string, gender: Gender, role: string) => {
+    const canvasCenterX = (-pan.x + window.innerWidth / 2) / zoom;
+    const canvasCenterY = (-pan.y + window.innerHeight / 2) / zoom;
+
+    const protagonist: Character = {
+      id: `char-proto-${Date.now()}`,
+      name,
+      role: role || 'Viajante do Vazio',
+      gender,
+      isProtagonist: true,
+      summary: `${name} é o(a) protagonista central deste universo, forjando o destino dos mundos e facções.`,
+      traits: [
+        { id: `t-proto-1`, label: 'Vontade Indomável', icon: '✨' },
+        { id: `t-proto-2`, label: 'Pacto Ancestral', icon: '⚡' },
+        { id: `t-proto-3`, label: 'Visão Estratégica', icon: '🧠' },
+      ],
+      x: Math.round(canvasCenterX - 120),
+      y: Math.round(canvasCenterY - 150),
+      imageSeed: Math.floor(Math.random() * 1000000),
+    };
+
+    setCharacters((prev) => [protagonist, ...prev]);
+    setSelectedCharId(protagonist.id);
+  };
+
+  // Reroll AI artwork for a character
+  const handleRerollArtwork = (id: string) => {
+    setCharacters((prev) =>
+      prev.map((c) => {
+        if (c.id === id) {
+          return {
+            ...c,
+            imageSeed: Math.floor(Math.random() * 1000000),
+          };
+        }
+        return c;
+      })
+    );
+  };
+
   // Load sample universe
   const handleLoadSample = () => {
     setCharacters(INITIAL_UNIVERSE.characters);
@@ -372,6 +413,7 @@ export const App: React.FC = () => {
               hasSelection={selectedCharId !== null}
               onSelect={(id) => setSelectedCharId(id)}
               onDragStart={handleCardDragStart}
+              onRerollArtwork={handleRerollArtwork}
             />
           ))}
 
@@ -407,6 +449,7 @@ export const App: React.FC = () => {
       {/* 5. Barra Inferior Flutuante (Prompt / Chat de IA) */}
       <PromptBar
         onSubmit={handlePromptSubmit}
+        onCreateProtagonist={handleCreateProtagonist}
         isLoading={isProcessing}
         apiKey={apiKey}
         onSaveApiKey={handleSaveApiKey}

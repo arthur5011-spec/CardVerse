@@ -1,8 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Character, PortraitStyle } from '../types';
-import { getCharacterAvatarUrl } from '../utils/avatar';
+import { getCharacterArtworkUrl, getCharacterFallbackAvatar } from '../utils/avatar';
 import { CARD_WIDTH, CARD_HEIGHT } from './ConnectionLines';
-import { Edit3 } from 'lucide-react';
+import { Edit3, RefreshCw, UserCheck } from 'lucide-react';
 
 interface CharacterCardProps {
   character: Character;
@@ -12,6 +12,7 @@ interface CharacterCardProps {
   hasSelection: boolean;
   onSelect: (id: string) => void;
   onDragStart: (id: string, startX: number, startY: number) => void;
+  onRerollArtwork?: (id: string) => void;
 }
 
 export const CharacterCard: React.FC<CharacterCardProps> = ({
@@ -22,32 +23,56 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   hasSelection,
   onSelect,
   onDragStart,
+  onRerollArtwork,
 }) => {
-  const avatarUrl = getCharacterAvatarUrl(
-    character.name,
-    portraitStyle,
-    character.customAvatarUrl,
-    character.gender
-  );
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [isRerolling, setIsRerolling] = useState(false);
+
+  const artworkUrl = getCharacterArtworkUrl(character, portraitStyle);
+  const fallbackUrl = getCharacterFallbackAvatar(character.name, portraitStyle, character.gender);
+
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
+
+  // Reset loading state if the image URL changes (e.g. on reroll)
+  useEffect(() => {
+    setImageLoaded(false);
+    setImageError(false);
+  }, [artworkUrl]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    // Don't trigger card drag if clicking on interactive buttons
+    if ((e.target as HTMLElement).closest('button')) return;
     e.stopPropagation();
     dragStartPos.current = { x: e.clientX, y: e.clientY };
     onDragStart(character.id, e.clientX, e.clientY);
   };
 
   const handleClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
     e.stopPropagation();
     onSelect(character.id);
   };
 
+  const handleRerollClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsRerolling(true);
+    setImageLoaded(false);
+    if (onRerollArtwork) {
+      onRerollArtwork(character.id);
+    }
+    setTimeout(() => setIsRerolling(false), 800);
+  };
+
   const isDimmed = hasSelection && !isSelected && !isConnectedToSelected;
 
-  let borderClass =
-    'border-[#27272A] hover:border-purple-500/60 hover:shadow-[0_0_24px_rgba(168,85,247,0.3)]';
-  if (isSelected) {
+  // Protagonist border and glowing effects
+  let borderClass = 'border-[#27272A] hover:border-purple-500/60 hover:shadow-[0_0_24px_rgba(168,85,247,0.3)]';
+  if (character.isProtagonist) {
+    borderClass =
+      'border-amber-400/90 ring-1 ring-amber-400/50 shadow-[0_0_28px_rgba(251,191,36,0.4)] hover:shadow-[0_0_36px_rgba(251,191,36,0.6)]';
+  } else if (isSelected) {
     borderClass =
       'border-purple-500 ring-2 ring-purple-500/50 shadow-[0_0_32px_rgba(168,85,247,0.5)] scale-[1.02]';
   } else if (isConnectedToSelected) {
@@ -55,7 +80,6 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       'border-sky-400/80 ring-1 ring-sky-400/40 shadow-[0_0_20px_rgba(56,189,248,0.35)]';
   }
 
-  // Dynamic back-glow color for the portrait frame
   const glowGradient =
     character.gender === 'female'
       ? 'from-purple-900/40 via-fuchsia-950/20 to-[#0c0c11]'
@@ -63,21 +87,14 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       ? 'from-indigo-900/40 via-blue-950/20 to-[#0c0c11]'
       : 'from-purple-950/40 via-zinc-900/30 to-[#0c0c11]';
 
-  const radialCenterGlow =
-    character.gender === 'female'
-      ? 'rgba(217, 70, 239, 0.28)'
-      : character.gender === 'male'
-      ? 'rgba(56, 189, 248, 0.25)'
-      : 'rgba(168, 85, 247, 0.25)';
-
   const genderSymbol =
     character.gender === 'female' ? '♀' : character.gender === 'male' ? '♂' : '✦';
   const genderColor =
     character.gender === 'female'
-      ? 'text-pink-400 border-pink-500/30 bg-pink-500/10'
+      ? 'text-pink-400 border-pink-500/40 bg-pink-500/20'
       : character.gender === 'male'
-      ? 'text-sky-400 border-sky-500/30 bg-sky-500/10'
-      : 'text-purple-300 border-purple-500/30 bg-purple-500/10';
+      ? 'text-sky-400 border-sky-500/40 bg-sky-500/20'
+      : 'text-purple-300 border-purple-500/40 bg-purple-500/20';
 
   return (
     <div
@@ -101,44 +118,46 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         <div className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-purple-400/80 rounded-bl pointer-events-none z-30" />
         <div className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-purple-400/80 rounded-br pointer-events-none z-30" />
 
-        {/* Retrato no Topo: Moldura de Arte Colecionável Profissional */}
+        {/* Retrato no Topo: Moldura Estilizada de Alta Qualidade */}
         <div className="relative p-2.5 pb-1">
           <div
             className={`relative w-full h-44 rounded-xl overflow-hidden border border-purple-500/30 group-hover:border-purple-400/60 bg-gradient-to-b ${glowGradient} transition-all duration-300 shadow-md`}
           >
-            {/* Efeito de iluminação radial atrás do personagem */}
-            <div
-              className="absolute inset-0 pointer-events-none transition-opacity duration-300"
-              style={{
-                background: `radial-gradient(circle at 50% 45%, ${radialCenterGlow} 0%, rgba(12, 12, 17, 0.4) 60%, rgba(9, 9, 11, 0.95) 100%)`,
-              }}
-            />
+            {/* Shimmer / Skeleton Loader while image generates or loads */}
+            {!imageLoaded && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0d0d12] overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent animate-pulse" />
+                <div className="w-8 h-8 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin mb-2" />
+                <span className="text-[10px] font-mono text-purple-300/80 tracking-wider">
+                  Gerando Arte AI...
+                </span>
+              </div>
+            )}
 
             {/* Micro scanline texture */}
-            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_50%,rgba(0,0,0,0.35)_51%)] bg-[length:100%_4px] pointer-events-none opacity-30" />
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_50%,rgba(0,0,0,0.35)_51%)] bg-[length:100%_4px] pointer-events-none opacity-25 z-10" />
 
-            {/* Imagem do Retrato (DiceBear v9 / Custom) com iluminação e proporção ideal */}
-            <div className="absolute inset-0 flex items-center justify-center p-1">
-              <img
-                src={avatarUrl}
-                alt={character.name}
-                loading="lazy"
-                className="w-full h-full object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.7)] group-hover:scale-105 transition-transform duration-300 pointer-events-none select-none"
-              />
-            </div>
+            {/* Imagem do Retrato (Pollinations AI de Alta Qualidade) */}
+            <img
+              src={imageError ? fallbackUrl : artworkUrl}
+              alt={character.name}
+              loading="lazy"
+              onLoad={() => setImageLoaded(true)}
+              onError={() => {
+                setImageError(true);
+                setImageLoaded(true);
+              }}
+              className={`w-full h-full object-cover filter transition-all duration-500 pointer-events-none select-none group-hover:scale-105 ${
+                imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+              }`}
+            />
 
-            {/* Vinheta interna profunda (shadow-inner effect) */}
-            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_24px_rgba(0,0,0,0.85),inset_0_0_6px_rgba(168,85,247,0.25)]" />
-
-            {/* Moldura técnica: cantos internos do visor */}
-            <div className="absolute top-1.5 left-1.5 w-1.5 h-1.5 border-t border-l border-white/40 pointer-events-none" />
-            <div className="absolute top-1.5 right-1.5 w-1.5 h-1.5 border-t border-r border-white/40 pointer-events-none" />
-            <div className="absolute bottom-1.5 left-1.5 w-1.5 h-1.5 border-b border-l border-white/40 pointer-events-none" />
-            <div className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 border-b border-r border-white/40 pointer-events-none" />
+            {/* Vinheta interna profunda para fundir a arte à carta */}
+            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_24px_rgba(0,0,0,0.85),inset_0_0_6px_rgba(168,85,247,0.3)] z-10" />
 
             {/* Gender Badge no Topo Esquerdo */}
             <div
-              className={`absolute top-2 left-2 px-1.5 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-md flex items-center gap-1 shadow-sm ${genderColor}`}
+              className={`absolute top-2 left-2 z-20 px-1.5 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-md flex items-center gap-1 shadow-md ${genderColor}`}
               title={`Gênero: ${
                 character.gender === 'female'
                   ? 'Feminino'
@@ -150,17 +169,39 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
               <span>{genderSymbol}</span>
             </div>
 
-            {/* Quick Edit Icon no Topo Direito (Hover) */}
-            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur-sm p-1.5 rounded-lg border border-purple-500/40 text-purple-300 hover:text-white shadow-lg">
+            {/* Botão Discreto de "Nova Arte" (Reroll) no Topo Direito */}
+            <button
+              type="button"
+              onClick={handleRerollClick}
+              title="Gerar nova variação de arte (Reroll)"
+              className="absolute top-2 right-2 z-20 flex items-center gap-1 px-2 py-1 rounded-lg bg-black/75 hover:bg-purple-900/80 border border-purple-500/40 text-[10px] font-semibold text-purple-200 hover:text-white backdrop-blur-md transition-all shadow-md active:scale-95 group/btn"
+            >
+              <RefreshCw
+                className={`w-3 h-3 text-purple-300 transition-transform ${
+                  isRerolling ? 'animate-spin' : 'group-hover/btn:rotate-180 duration-500'
+                }`}
+              />
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity">Nova Arte</span>
+            </button>
+
+            {/* Botão de Editar no Canto Inferior Direito da Arte */}
+            <div className="absolute bottom-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur-sm p-1.5 rounded-lg border border-purple-500/40 text-purple-300 hover:text-white shadow-lg pointer-events-none">
               <Edit3 className="w-3.5 h-3.5" />
             </div>
 
-            {/* Faction tag se houver */}
-            {character.faction && (
-              <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/80 border border-purple-500/40 text-[9.5px] font-mono text-purple-300 backdrop-blur-md flex items-center gap-1 shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
-                <span className="truncate max-w-[140px]">{character.faction}</span>
+            {/* Protagonist Badge se for você */}
+            {character.isProtagonist ? (
+              <div className="absolute bottom-2 left-2 z-20 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/90 to-yellow-600/90 border border-yellow-300/60 text-[9.5px] font-bold text-black backdrop-blur-md flex items-center gap-1 shadow-[0_0_12px_rgba(251,191,36,0.5)]">
+                <UserCheck className="w-3 h-3" />
+                <span>VOCÊ (PROTAGONISTA)</span>
               </div>
+            ) : (
+              character.faction && (
+                <div className="absolute bottom-2 left-2 z-20 px-2 py-0.5 rounded-full bg-black/80 border border-purple-500/40 text-[9.5px] font-mono text-purple-300 backdrop-blur-md flex items-center gap-1 shadow-sm">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+                  <span className="truncate max-w-[130px]">{character.faction}</span>
+                </div>
+              )
             )}
           </div>
         </div>
@@ -169,10 +210,12 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         <div className="p-3 pt-1.5 flex flex-col flex-1 gap-2">
           {/* Cabeçalho: Nome e Papel/Título */}
           <div>
-            <h3 className="font-bold text-sm tracking-wide text-white group-hover:text-purple-200 transition-colors line-clamp-1">
-              {character.name}
-            </h3>
-            <div className="mt-1">
+            <div className="flex items-center justify-between gap-1">
+              <h3 className="font-bold text-sm tracking-wide text-white group-hover:text-purple-200 transition-colors line-clamp-1">
+                {character.name}
+              </h3>
+            </div>
+            <div className="mt-1 flex items-center gap-1.5">
               <span className="inline-block px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/30 text-[11px] font-semibold text-purple-300 tracking-wide">
                 {character.role}
               </span>

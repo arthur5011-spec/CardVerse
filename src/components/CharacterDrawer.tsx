@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Character, Connection, ConnectionType, Gender, PortraitStyle, Trait } from '../types';
-import { getCharacterAvatarUrl } from '../utils/avatar';
+import { getCharacterArtworkUrl, getCharacterFallbackAvatar } from '../utils/avatar';
 import {
   X,
   Trash2,
   Plus,
   Save,
   Link,
+  RefreshCw,
 } from 'lucide-react';
 
 interface CharacterDrawerProps {
@@ -51,6 +52,10 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
   const [connLabel, setConnLabel] = useState('Aliado(a)');
   const [connType, setConnType] = useState<ConnectionType>('ally');
 
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [isRerolling, setIsRerolling] = useState(false);
+
   useEffect(() => {
     setName(character.name);
     setRole(character.role);
@@ -59,9 +64,40 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
     setCustomAvatarUrl(character.customAvatarUrl || '');
     setFaction(character.faction || '');
     setTraits(character.traits || []);
+    setImageLoaded(false);
+    setImageError(false);
   }, [character]);
 
-  const avatarUrl = getCharacterAvatarUrl(name, portraitStyle, customAvatarUrl, gender);
+  const previewCharacter: Character = {
+    ...character,
+    name,
+    role,
+    gender,
+    summary,
+    customAvatarUrl: customAvatarUrl.trim() || undefined,
+    traits,
+  };
+
+  const artworkUrl = getCharacterArtworkUrl(previewCharacter, portraitStyle);
+  const fallbackUrl = getCharacterFallbackAvatar(name, portraitStyle, gender);
+
+  const handleReroll = () => {
+    setIsRerolling(true);
+    setImageLoaded(false);
+    const newSeed = Math.floor(Math.random() * 1000000);
+    onUpdateCharacter({
+      ...character,
+      name,
+      role,
+      gender,
+      summary,
+      customAvatarUrl: customAvatarUrl.trim() || undefined,
+      faction: faction.trim() || undefined,
+      traits,
+      imageSeed: newSeed,
+    });
+    setTimeout(() => setIsRerolling(false), 800);
+  };
 
   const relatedConnections = connections.filter(
     (c) => c.fromId === character.id || c.toId === character.id
@@ -149,22 +185,36 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
       <div className="flex-1 overflow-y-auto p-5 space-y-6">
         {/* Avatar preview with stylized card frame */}
         <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-[#181822] border border-[#27272A] shadow-inner">
-          <div className="relative w-24 h-28 rounded-xl bg-gradient-to-tr from-purple-600 via-pink-600 to-sky-400 p-0.5 shadow-[0_0_20px_rgba(168,85,247,0.35)] shrink-0 overflow-hidden">
+          <div className="relative w-24 h-28 rounded-xl bg-gradient-to-tr from-purple-600 via-pink-600 to-sky-400 p-0.5 shadow-[0_0_20px_rgba(168,85,247,0.35)] shrink-0 overflow-hidden group">
             <div className="w-full h-full rounded-[10px] bg-[#0c0c11] overflow-hidden relative flex items-center justify-center">
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: `radial-gradient(circle at 50% 50%, ${
-                    gender === 'female'
-                      ? 'rgba(217, 70, 239, 0.3)'
-                      : gender === 'male'
-                      ? 'rgba(56, 189, 248, 0.3)'
-                      : 'rgba(168, 85, 247, 0.3)'
-                  } 0%, rgba(12, 12, 17, 0.95) 100%)`,
+              {!imageLoaded && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0d0d12]">
+                  <div className="w-5 h-5 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin" />
+                </div>
+              )}
+              <img
+                src={imageError ? fallbackUrl : artworkUrl}
+                alt={name}
+                onLoad={() => setImageLoaded(true)}
+                onError={() => {
+                  setImageError(true);
+                  setImageLoaded(true);
                 }}
+                className={`w-full h-full object-cover relative z-10 transition-all duration-300 ${
+                  imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+                }`}
               />
-              <img src={avatarUrl} alt={name} className="w-full h-full object-contain relative z-10" />
               <div className="absolute inset-0 shadow-[inset_0_0_15px_rgba(0,0,0,0.85)] pointer-events-none z-20" />
+
+              {/* Reroll button overlay */}
+              <button
+                type="button"
+                onClick={handleReroll}
+                title="Gerar nova variação de arte (Reroll)"
+                className="absolute top-1.5 right-1.5 z-30 p-1.5 rounded-lg bg-black/80 hover:bg-purple-900 border border-purple-500/50 text-purple-200 transition-all shadow-md active:scale-90"
+              >
+                <RefreshCw className={`w-3 h-3 ${isRerolling ? 'animate-spin' : ''}`} />
+              </button>
             </div>
           </div>
           <div className="flex-1 min-w-0">
@@ -186,8 +236,15 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
             </div>
             <div className="text-base font-bold text-white truncate">{name}</div>
             <div className="text-xs text-zinc-400 truncate">{role}</div>
-            <div className="text-[10px] text-zinc-500 mt-1 font-mono">
-              Estilo: {portraitStyle === 'pixel-art' ? 'Pixel Art' : 'Ilustração RPG'}
+            <div className="mt-1 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleReroll}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-[10.5px] font-semibold text-purple-300 hover:text-white transition-colors"
+              >
+                <RefreshCw className={`w-2.5 h-2.5 ${isRerolling ? 'animate-spin' : ''}`} />
+                Reroll Arte
+              </button>
             </div>
           </div>
         </div>

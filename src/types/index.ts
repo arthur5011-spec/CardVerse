@@ -18,6 +18,8 @@ export interface Character {
   traits: Trait[];
   gender?: Gender;
   customAvatarUrl?: string;
+  imageSeed?: number;
+  isProtagonist?: boolean;
   x: number;
   y: number;
   faction?: string;
