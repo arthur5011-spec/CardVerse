@@ -1,0 +1,113 @@
+import { UniverseData } from '../types';
+
+export const INITIAL_UNIVERSE: UniverseData = {
+  characters: [
+    {
+      id: 'char-kael',
+      name: 'Kaelen Vane',
+      role: 'Mago Sombrio',
+      summary: 'Manipulador de feitiços arcanos esquecidos nas profundezas do vácuo astral.',
+      traits: [
+        { id: 't1', label: 'Magia Proibida', icon: '⚡' },
+        { id: 't2', label: 'Estrategista Frio', icon: '🧠' },
+        { id: 't3', label: 'Lâmina Espiritual', icon: '🗡️' },
+      ],
+      x: 180,
+      y: 120,
+      faction: 'Ordem do Eclipse',
+    },
+    {
+      id: 'char-lyra',
+      name: 'Lyra Solara',
+      role: 'Caçadora Astral',
+      summary: 'Atiradora de elite que rastreia fendas temporais com flechas de plasma luminoso.',
+      traits: [
+        { id: 't4', label: 'Arco Espectral', icon: '🏹' },
+        { id: 't5', label: 'Rastreamento Fértil', icon: '👁️' },
+        { id: 't6', label: 'Agilidade Quântica', icon: '✨' },
+      ],
+      x: 680,
+      y: 110,
+      faction: 'Vanguardas Celestes',
+    },
+    {
+      id: 'char-zephyr',
+      name: 'Mestre Zephyr',
+      role: 'Alquimista Antigo',
+      summary: 'Guardião dos segredos de transmutação e filósofo das leis primordiais da matéria.',
+      traits: [
+        { id: 't7', label: 'Transmutação Pura', icon: '🔮' },
+        { id: 't8', label: 'Sábio Imortal', icon: '📜' },
+        { id: 't9', label: 'Elixir da Cura', icon: '🧪' },
+      ],
+      x: 430,
+      y: 430,
+      faction: 'Círculo das Marés',
+    },
+    {
+      id: 'char-nyx',
+      name: 'Nyx Cyber-Ghost',
+      role: 'Infiltradora Neural',
+      summary: 'Operativa cibernética invisível aos sensores convencionais e mestre em hack neural.',
+      traits: [
+        { id: 't10', label: 'Hack Mental', icon: '💾' },
+        { id: 't11', label: 'Camuflagem Óptica', icon: '👤' },
+        { id: 't12', label: 'Distorção de Rede', icon: '⚡' },
+      ],
+      x: 120,
+      y: 480,
+      faction: 'Ordem do Eclipse',
+    },
+    {
+      id: 'char-thorne',
+      name: 'Comandante Thorne',
+      role: 'Paladino de Titânio',
+      summary: 'Defensor inabalável com armadura reforçada por núcleos de gravidade estelar.',
+      traits: [
+        { id: 't13', label: 'Barreira Titânica', icon: '🛡️' },
+        { id: 't14', label: 'Impacto Sísmico', icon: '💥' },
+        { id: 't15', label: 'Vontade Indomável', icon: '🔥' },
+      ],
+      x: 960,
+      y: 390,
+      faction: 'Vanguardas Celestes',
+    },
+  ],
+  connections: [
+    {
+      id: 'conn-1',
+      fromId: 'char-kael',
+      toId: 'char-lyra',
+      label: 'Rival jurada',
+      type: 'rival',
+    },
+    {
+      id: 'conn-2',
+      fromId: 'char-zephyr',
+      toId: 'char-lyra',
+      label: 'Mestre & Discípula',
+      type: 'mentor',
+    },
+    {
+      id: 'conn-3',
+      fromId: 'char-kael',
+      toId: 'char-nyx',
+      label: 'Pacto de Aliança',
+      type: 'ally',
+    },
+    {
+      id: 'conn-4',
+      fromId: 'char-lyra',
+      toId: 'char-thorne',
+      label: 'Irmãos de Armas',
+      type: 'ally',
+    },
+    {
+      id: 'conn-5',
+      fromId: 'char-nyx',
+      toId: 'char-thorne',
+      label: 'Inimigos Mortais',
+      type: 'rival',
+    },
+  ],
+};
