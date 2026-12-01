@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { Character, PortraitStyle } from '../types';
-import { getCharacterArtworkUrl, getCharacterFallbackArtwork } from '../utils/avatar';
+import { CharacterPortraitCanvas } from './CharacterPortraitCanvas';
 import { CARD_WIDTH, CARD_HEIGHT } from './ConnectionLines';
 import { Edit3, RefreshCw, UserCheck, Shield } from 'lucide-react';
 
@@ -25,20 +25,9 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   onDragStart,
   onRerollArtwork,
 }) => {
-  const currentArtworkUrl = getCharacterArtworkUrl(character, portraitStyle);
-  const fallbackUrl = getCharacterFallbackArtwork(character, portraitStyle);
-
-  const [imgSrc, setImgSrc] = useState<string>(currentArtworkUrl);
-  const [imageLoaded, setImageLoaded] = useState(false);
   const [isRerolling, setIsRerolling] = useState(false);
 
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
-
-  // When artwork URL or style changes, reset image source & loading state immediately
-  useEffect(() => {
-    setImgSrc(currentArtworkUrl);
-    setImageLoaded(false);
-  }, [currentArtworkUrl, portraitStyle]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -57,12 +46,11 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   const handleRerollClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsRerolling(true);
-    setImageLoaded(false);
 
     if (onRerollArtwork) {
       onRerollArtwork(character.id);
     }
-    setTimeout(() => setIsRerolling(false), 900);
+    setTimeout(() => setIsRerolling(false), 400);
   };
 
   const isDimmed = hasSelection && !isSelected && !isConnectedToSelected;
@@ -124,40 +112,15 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           <div
             className={`relative w-full h-44 rounded-xl overflow-hidden border border-purple-500/30 group-hover:border-purple-400/60 bg-gradient-to-b ${glowGradient} transition-all duration-300 shadow-md`}
           >
-            {/* Shimmer / Skeleton Loader while image generates or loads */}
-            {!imageLoaded && (
-              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0d0d12] overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent animate-pulse" />
-                <div className="w-8 h-8 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin mb-2" />
-                <span className="text-[10px] font-mono text-purple-300 tracking-wider">
-                  {isRerolling
-                    ? 'Gerando nova arte...'
-                    : portraitStyle === 'pixel-art'
-                    ? 'Carregando Pixel Art...'
-                    : 'Carregando Arte RPG...'}
-                </span>
-              </div>
-            )}
-
             {/* Micro scanline texture */}
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_50%,rgba(0,0,0,0.35)_51%)] bg-[length:100%_4px] pointer-events-none opacity-25 z-10" />
 
-            {/* Imagem do Retrato (chaveada pela URL exata) */}
-            <img
-              key={imgSrc}
-              src={imgSrc}
+            {/* Retrato local em Canvas (0ms) com fallback automático para URLs externas */}
+            <CharacterPortraitCanvas
+              character={character}
+              portraitStyle={portraitStyle}
               alt={character.name}
-              loading="lazy"
-              onLoad={() => setImageLoaded(true)}
-              onError={() => {
-                if (imgSrc !== fallbackUrl) {
-                  setImgSrc(fallbackUrl);
-                }
-                setImageLoaded(true);
-              }}
-              className={`w-full h-full object-cover filter transition-all duration-500 pointer-events-none select-none group-hover:scale-105 ${
-                imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-              }`}
+              className="w-full h-full object-cover transition-transform duration-500 pointer-events-none select-none group-hover:scale-105"
             />
 
             {/* Vinheta interna profunda para fundir a arte à carta */}

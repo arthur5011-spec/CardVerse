@@ -52,10 +52,13 @@ export interface RPGMessage {
   sender: 'dm' | 'player' | 'dice';
   text: string;
   diceRoll?: {
+    testName?: string;
     d20: number;
     modifier: number;
     total: number;
-    outcome: 'crit' | 'success' | 'partial' | 'fail';
+    outcome: 'crit' | 'success' | 'partial' | 'fail' | 'crit_fail';
   };
+  hpDelta?: number;
+  suggestedActions?: string[];
   timestamp: number;
 }

@@ -124,6 +124,8 @@ Retorne EXATAMENTE no formato JSON:
     gender: finalGender,
     x,
     y,
+    realisticSeed: Math.floor(Math.random() * 1000000),
+    pixelSeed: Math.floor(Math.random() * 1000000),
   };
 
   const newConnections = resolveRelationships(charId, parsed.relationships || [], existingCharacters);

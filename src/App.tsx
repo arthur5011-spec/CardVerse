@@ -291,7 +291,8 @@ export const App: React.FC = () => {
       ],
       x: Math.round(canvasCenterX - 120),
       y: Math.round(canvasCenterY - 150),
-      imageSeed: Math.floor(Math.random() * 1000000),
+      realisticSeed: Math.floor(Math.random() * 1000000),
+      pixelSeed: Math.floor(Math.random() * 1000000),
     };
 
     setCharacters((prev) => [protagonist, ...prev]);
@@ -314,10 +315,13 @@ export const App: React.FC = () => {
     setCharacters((prev) =>
       prev.map((c) => {
         if (c.id === id) {
+          const newSeed = `${c.id}-${Date.now()}`;
           return {
             ...c,
             customAvatarUrl: undefined,
-            imageSeed: `${c.id}-${Date.now()}`,
+            ...(portraitStyle === 'pixel-art'
+              ? { pixelSeed: newSeed, pixelImageUrl: undefined }
+              : { realisticSeed: newSeed, realisticImageUrl: undefined }),
             artVersion: (c.artVersion || 0) + 1,
           };
         }
@@ -468,6 +472,7 @@ export const App: React.FC = () => {
         onSaveApiKey={handleSaveApiKey}
         characters={characters}
         connections={connections}
+        portraitStyle={portraitStyle}
       />
 
       {/* 6. Painel Lateral Deslizante (Ficha / Edição de Personagem) */}

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Character, Connection, ConnectionType, Gender, PortraitStyle, Trait } from '../types';
-import { getCharacterArtworkUrl, getCharacterFallbackAvatar } from '../utils/avatar';
+import { CharacterPortraitCanvas } from './CharacterPortraitCanvas';
 import {
   X,
   Trash2,
@@ -8,6 +8,7 @@ import {
   Save,
   Link,
   RefreshCw,
+  Upload,
 } from 'lucide-react';
 
 interface CharacterDrawerProps {
@@ -52,9 +53,8 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
   const [connLabel, setConnLabel] = useState('Aliado(a)');
   const [connType, setConnType] = useState<ConnectionType>('ally');
 
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
   const [isRerolling, setIsRerolling] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setName(character.name);
@@ -64,8 +64,6 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
     setCustomAvatarUrl(character.customAvatarUrl || '');
     setGuild(character.guild || character.faction || '');
     setTraits(character.traits || []);
-    setImageLoaded(false);
-    setImageError(false);
   }, [character]);
 
   const previewCharacter: Character = {
@@ -79,12 +77,8 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
     traits,
   };
 
-  const artworkUrl = getCharacterArtworkUrl(previewCharacter, portraitStyle);
-  const fallbackUrl = getCharacterFallbackAvatar(name, portraitStyle, gender);
-
   const handleReroll = () => {
     setIsRerolling(true);
-    setImageLoaded(false);
     const newSeed = `${character.id}-${Date.now()}`;
     const nextArtVersion = (character.artVersion || 0) + 1;
     setCustomAvatarUrl('');
@@ -98,10 +92,53 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
       guild: guild.trim() || undefined,
       faction: guild.trim() || undefined,
       traits,
-      imageSeed: newSeed,
+      ...(portraitStyle === 'pixel-art'
+        ? { pixelSeed: newSeed, pixelImageUrl: undefined }
+        : { realisticSeed: newSeed, realisticImageUrl: undefined }),
       artVersion: nextArtVersion,
     });
-    setTimeout(() => setIsRerolling(false), 800);
+    setTimeout(() => setIsRerolling(false), 400);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      setCustomAvatarUrl(dataUrl);
+      onUpdateCharacter({
+        ...character,
+        name,
+        role,
+        gender,
+        summary,
+        customAvatarUrl: dataUrl,
+        guild: guild.trim() || undefined,
+        faction: guild.trim() || undefined,
+        traits,
+        artVersion: (character.artVersion || 0) + 1,
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleClearCustomImage = () => {
+    setCustomAvatarUrl('');
+    onUpdateCharacter({
+      ...character,
+      name,
+      role,
+      gender,
+      summary,
+      customAvatarUrl: undefined,
+      guild: guild.trim() || undefined,
+      faction: guild.trim() || undefined,
+      traits,
+      artVersion: (character.artVersion || 0) + 1,
+    });
   };
 
   const relatedConnections = connections.filter(
@@ -195,22 +232,11 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
         <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-[#181822] border border-[#27272A] shadow-inner">
           <div className="relative w-24 h-28 rounded-xl bg-gradient-to-tr from-purple-600 via-pink-600 to-sky-400 p-0.5 shadow-[0_0_20px_rgba(168,85,247,0.35)] shrink-0 overflow-hidden group">
             <div className="w-full h-full rounded-[10px] bg-[#0c0c11] overflow-hidden relative flex items-center justify-center">
-              {!imageLoaded && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0d0d12]">
-                  <div className="w-5 h-5 rounded-full border-2 border-purple-500/30 border-t-purple-400 animate-spin" />
-                </div>
-              )}
-              <img
-                src={imageError ? fallbackUrl : artworkUrl}
+              <CharacterPortraitCanvas
+                character={previewCharacter}
+                portraitStyle={portraitStyle}
                 alt={name}
-                onLoad={() => setImageLoaded(true)}
-                onError={() => {
-                  setImageError(true);
-                  setImageLoaded(true);
-                }}
-                className={`w-full h-full object-cover relative z-10 transition-all duration-300 ${
-                  imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-                }`}
+                className="w-full h-full object-cover relative z-10"
               />
               <div className="absolute inset-0 shadow-[inset_0_0_15px_rgba(0,0,0,0.85)] pointer-events-none z-20" />
 
@@ -354,15 +380,45 @@ export const CharacterDrawer: React.FC<CharacterDrawerProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-zinc-300 mb-1 flex items-center justify-between">
-              <span>URL Customizada do Retrato:</span>
-              <span className="text-[10px] text-zinc-500 font-normal">Deixe vazio para DiceBear</span>
+              <span>Imagem Própria (Upload ou URL):</span>
+              <span className="text-[10px] text-zinc-500 font-normal">Vazio = Gerador Canvas 0ms</span>
             </label>
+            <div className="flex items-center gap-2 mb-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-semibold text-purple-200 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Enviar do PC</span>
+              </button>
+              {customAvatarUrl && (
+                <button
+                  type="button"
+                  onClick={handleClearCustomImage}
+                  className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-[#27272A] text-[11px] text-zinc-300 hover:text-white transition-colors"
+                >
+                  Usar Gerador Local
+                </button>
+              )}
+            </div>
             <input
               type="url"
-              value={customAvatarUrl}
+              value={customAvatarUrl.startsWith('data:') ? '' : customAvatarUrl}
               onChange={(e) => setCustomAvatarUrl(e.target.value)}
               onBlur={handleSaveBasic}
-              placeholder="https://... (imagem opcional)"
+              placeholder={
+                customAvatarUrl.startsWith('data:')
+                  ? 'Imagem enviada do computador ativa (clique em Usar Gerador Local para remover)'
+                  : 'https://... (URL externa opcional)'
+              }
               className="w-full px-3 py-2 rounded-xl bg-[#09090B] border border-[#27272A] text-xs text-white focus:outline-none focus:border-purple-500 font-mono"
             />
           </div>

@@ -14,7 +14,7 @@ import {
   BookOpen,
   Gamepad2,
 } from 'lucide-react';
-import { Character, Connection, Gender } from '../types';
+import { Character, Connection, Gender, PortraitStyle } from '../types';
 import { detectGenderFromText } from '../utils/nlpParser';
 import { TutorialDrawer } from './TutorialDrawer';
 import { RPGGamemasterDrawer } from './RPGGamemasterDrawer';
@@ -27,6 +27,7 @@ interface PromptBarProps {
   onSaveApiKey: (key: string) => void;
   characters: Character[];
   connections: Connection[];
+  portraitStyle: PortraitStyle;
 }
 
 const SAMPLE_PROMPTS = [
@@ -45,6 +46,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   onSaveApiKey,
   characters,
   connections,
+  portraitStyle,
 }) => {
   const [input, setInput] = useState('');
   const [selectedGenderMode, setSelectedGenderMode] = useState<'auto' | Gender>('auto');
@@ -297,6 +299,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
           onToggle={() => setActiveDrawer('none')}
           characters={characters}
           connections={connections}
+          portraitStyle={portraitStyle}
           apiKey={apiKey}
         />
 
